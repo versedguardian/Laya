@@ -181,7 +181,6 @@ import com.music.laya.sharedui.resources.spotify_library_subtitle
 import com.music.laya.sharedui.resources.spotify_logo
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Download
-import org.jetbrains.compose.resources.stringResource
 import com.music.laya.ui.screens.SearchScreen
 import com.music.laya.ui.screens.EqualizerScreen
 import com.music.laya.ui.screens.SettingsScreen

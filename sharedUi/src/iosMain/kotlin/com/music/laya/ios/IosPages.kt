@@ -367,7 +367,7 @@ internal fun IosSongMenu(
             disliked?.let { Action(if (it) Icons.Rounded.ThumbDown else Icons.Rounded.ThumbDownOffAlt, if (it) stringResource(Res.string.undo_dislike) else stringResource(Res.string.dislike), onToggleDislike) }
             onAddToPlaylist?.let { Action(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(Res.string.add_to_playlist), it) }
             onAddToLocalPlaylist?.let { Action(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(Res.string.add_to_local_playlist), it) }
-            onRemoveFromLocalPlaylist?.let { Action(Icons.Rounded.Remove, stringResource(Res.string.remove_from_playlist), it) }
+            onRemoveFromLocalPlaylist?.let { Action(Icons.Rounded.PlaylistRemove, stringResource(Res.string.remove_from_playlist), it) }
             onRemoveFromHistory?.let { Action(Icons.Rounded.History, stringResource(Res.string.remove_from_history), it) }
             DownloadRow(song)
             Action(Icons.AutoMirrored.Rounded.PlaylistPlay, stringResource(Res.string.play_next), onPlayNext)
