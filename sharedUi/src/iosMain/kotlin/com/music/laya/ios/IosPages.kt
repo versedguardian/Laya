@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.PlaylistRemove
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Alignment
@@ -149,6 +150,7 @@ import com.music.laya.data.model.UiState
 import com.music.laya.ui.utils.guardSheetFromContentTouches
 import platform.UIKit.UIActivityViewController
 import platform.UIKit.UIApplication
+import com.music.laya.sharedui.resources.add_to_local_playlist
 import com.music.laya.sharedui.resources.add_to_playlist
 import com.music.laya.sharedui.resources.remove_from_history
 import com.music.laya.sharedui.resources.add_to_queue
@@ -161,6 +163,7 @@ import com.music.laya.sharedui.resources.open_album
 import com.music.laya.sharedui.resources.open_artist
 import com.music.laya.sharedui.resources.play_next
 import com.music.laya.sharedui.resources.remove_from_liked
+import com.music.laya.sharedui.resources.remove_from_playlist
 import com.music.laya.sharedui.resources.revert_to_original
 import com.music.laya.sharedui.resources.share
 import com.music.laya.sharedui.resources.sleep_timer

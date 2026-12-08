@@ -214,6 +214,8 @@ import com.music.laya.sharedui.resources.history_empty
 import com.music.laya.sharedui.resources.history_removed
 import com.music.laya.sharedui.resources.history_remove_failed
 import com.music.laya.sharedui.resources.library_empty
+import com.music.laya.sharedui.resources.saved_on_this_device
+import com.music.laya.sharedui.resources.song_count_plural
 import com.music.laya.ui.screens.HistoryScreen
 import org.jetbrains.compose.resources.getString
 import com.music.laya.sharedui.resources.artist_label
