@@ -453,8 +453,6 @@ private fun PlaylistActionRow(
 
 /** A Library shelf's preview row never swipes past this many cards. */
 private const val LIBRARY_ROW_MAX_ITEMS = 5
-/** A Library shelf's preview row never swipes past this many cards. */
-private const val LIBRARY_ROW_MAX_ITEMS = 5
 
 /**
  * A Library shelf: a sideways-scrolling row of [SHELF_CARD_WIDTH] cards, the
