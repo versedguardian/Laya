@@ -109,7 +109,17 @@ object LocalPlaylists {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
     private val _playlists = MutableStateFlow<List<LocalPlaylist>>(emptyList())
-    val playlists: StateFlow<List<LocalPlaylist>> = _playlists.asStateFlow()
+
+    /**
+     * The playlists on this device. Reading it loads them from disk first,
+     * so the Library and the picker never see an empty list just because
+     * nothing has added a track yet this launch.
+     */
+    val playlists: StateFlow<List<LocalPlaylist>>
+        get() {
+            ensureLoaded()
+            return _playlists.asStateFlow()
+        }
 
     private var loaded = false
 
@@ -226,8 +236,12 @@ object LocalPlaylists {
 
     private fun ensureLoaded() {
         if (loaded) return
+        // Not ready yet: the settings have not been read, so the saved
+        // value is not there to load. Leave `loaded` clear so the next
+        // access retries once the settings are in.
+        if (!AppSettings.isInitialized) return
         loaded = true
-        val raw = runCatching { AppSettings.localPlaylistsJson.value }.getOrNull() ?: return
+        val raw = AppSettings.localPlaylistsJson.value ?: return
         _playlists.value = runCatching {
             json.decodeFromString(ListSerializer(LocalPlaylist.serializer()), raw)
         }.getOrElse { emptyList() }

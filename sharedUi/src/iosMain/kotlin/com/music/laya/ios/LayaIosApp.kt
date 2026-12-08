@@ -114,6 +114,7 @@ import com.music.laya.sharedui.resources.library
 import com.music.laya.sharedui.resources.search_source_addons
 import com.music.laya.sharedui.resources.search_source_youtube
 import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.pluralStringResource
 import kotlinx.coroutines.delay
 import com.music.laya.data.model.SearchResult
@@ -1046,8 +1047,8 @@ fun LayaIosApp(engine: AudioEngine, onStatusBarLight: (Boolean) -> Unit = {}) {
                                         // The Downloads page is rebuilt as songs are saved or deleted.
                                         val downloaded by IosDownloads.savedIds.collectAsState()
                                         val loaded = if (top.page.browseId == DOWNLOADS_BROWSE_ID) remember(downloaded) { IosDownloads.page() }
-                                        else if (top.page.browseId.startsWith(LocalPlaylists.BROWSE_ID_PREFIX)) remember(localPlaylists) {
-                                            val playlist = LocalPlaylists.getPlaylist(top.page.browseId)
+                                        else if (top.page.browseId.startsWith(LocalPlaylists.BROWSE_ID_PREFIX)) {
+                                            val playlist = remember(localPlaylists) { LocalPlaylists.getPlaylist(top.page.browseId) }
                                             playlist?.toDetailPage(
                                                 pluralStringResource(Res.plurals.song_count_plural, playlist.entries.size, playlist.entries.size),
                                             ) ?: top.page
@@ -1300,7 +1301,12 @@ fun LayaIosApp(engine: AudioEngine, onStatusBarLight: (Boolean) -> Unit = {}) {
                                         LocalPlaylists.getPlaylist(it.browseId!!)?.let { playlist ->
                                             stack = stack + IosPage.Detail(
                                                 playlist.toDetailPage(
-                                                    pluralStringResource(Res.plurals.song_count_plural, playlist.entries.size, playlist.entries.size),
+                                                    // A tap handler is not a composable scope:
+                                                    // read the plural synchronously, as the
+                                                    // downloads page already does.
+                                                    kotlinx.coroutines.runBlocking {
+                                                        getPluralString(Res.plurals.song_count_plural, playlist.entries.size, playlist.entries.size)
+                                                    },
                                                 ),
                                             )
                                         }
@@ -1356,10 +1362,17 @@ fun LayaIosApp(engine: AudioEngine, onStatusBarLight: (Boolean) -> Unit = {}) {
                                         logo = Res.drawable.spotify_logo,
                                     ).takeIf { spotifyConnected },
                                 ),
-                                deviceItems = localPlaylists.map {
-                                    it.toShelfItem(
-                                        pluralStringResource(Res.plurals.song_count_plural, it.entries.size, it.entries.size),
-                                    )
+                                deviceItems = remember(localPlaylists) {
+                                    localPlaylists.map {
+                                        it.toShelfItem(
+                                            // The map runs outside a composable scope:
+                                            // read the plural synchronously, as the
+                                            // downloads page already does.
+                                            kotlinx.coroutines.runBlocking {
+                                                getPluralString(Res.plurals.song_count_plural, it.entries.size, it.entries.size)
+                                            },
+                                        )
+                                    }
                                 },
                             )
                             else -> SearchScreen(

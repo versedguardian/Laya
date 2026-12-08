@@ -943,14 +943,18 @@ private fun LayaApp(
     // Playlists imported without (or instead of) a YouTube Music account live
     // in the app's own store, and sit on the same shelf as the downloaded ones.
     val localPlaylists by com.music.laya.data.playlists.LocalPlaylists.playlists.collectAsStateWithLifecycle()
-    val localPlaylistItems = localPlaylists.map { playlist ->
-        ShelfItem(
-            title = playlist.title,
-            subtitle = stringResource(R.string.local_playlist_subtitle, playlist.entries.size),
-            thumbnailUrl = playlist.entries.firstOrNull { !it.artworkUrl.isNullOrBlank() }?.artworkUrl,
-            videoId = null,
-            browseId = playlist.browseId,
-        )
+    val localPlaylistItems = remember(localPlaylists) {
+        localPlaylists.map { playlist ->
+            ShelfItem(
+                title = playlist.title,
+                // The map runs outside a composable scope, so the label comes
+                // from the context rather than stringResource.
+                subtitle = context.getString(R.string.local_playlist_subtitle, playlist.entries.size),
+                thumbnailUrl = playlist.entries.firstOrNull { !it.artworkUrl.isNullOrBlank() }?.artworkUrl,
+                videoId = null,
+                browseId = playlist.browseId,
+            )
+        }
     }
     // What a browse id is recorded under in Downloads.collections, when it names
     // a release downloaded whole — see BrowseTarget.downloadId. A downloaded
