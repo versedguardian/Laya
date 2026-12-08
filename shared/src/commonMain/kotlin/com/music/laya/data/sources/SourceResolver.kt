@@ -1259,10 +1259,16 @@ object SourceResolver {
             // The row this URL came from knows how long the recording is; the
             // URL itself doesn't. Carried along so a caller swapping this into
             // a track already playing can check it — see [SourceStream.durationSec].
+            // Its description travels with it for the same reason: the player
+            // shows what is actually playing, not the row it was queued from.
             val stream = opened.copy(
                 durationSec = TrackMatcher.secondsOf(match.durationText),
                 sourceConfigId = source.configId,
                 matchedId = trackId,
+                title = match.title,
+                artist = match.artist,
+                albumName = match.albumName,
+                artworkUrl = match.thumbnailUrl,
             )
             val served = stream.format
             if (!wantsLossless || served.isLossless == true || served.isDolbyAtmos || served.statesNothingLossy) {

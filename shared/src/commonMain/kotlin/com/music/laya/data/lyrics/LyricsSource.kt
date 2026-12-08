@@ -40,6 +40,16 @@ enum class LyricsSource(
     // [LRC_RED] is ahead of all of them: it is where [BINI_LYRICS] gets its
     // documents now, so asking it directly is the same Apple timing without
     // the middleman, and it is the one a dead mirror can't take down with it.
+    // First by design: lyrics supplied with the track are the recording's own
+    // words, not a name match against a catalogue, so they win the race
+    // whenever the track carries them and this source is enabled. A hand-picked
+    // provider still beats them — the picker asks one source alone — and
+    // turning this source off restores the provider lookup exactly.
+    ADDON(
+        label = "Source-supplied",
+        detail = "Lyrics supplied with the track by its source, when it provides them",
+        wordSynced = false,
+    ),
     LRC_RED(
         label = "lrc.red",
         detail = "Apple timings by recording, syllable by syllable",

@@ -53,6 +53,17 @@ data class SourceStream(
     val sourceConfigId: String? = null,
     /** The catalogue row this stream was opened from — for YouTube, the video id. */
     val matchedId: String? = null,
+    /**
+     * The supplying source's own description of this recording — title, artist, album,
+     * artwork — as its catalogue states it. Set by [SourceResolver] from the catalogue
+     * row the stream was matched to; null when the stream was opened without a catalogue
+     * match (a pinned row, a direct id), where the queued row's own description already
+     * is the source's. Display only: identity stays with the queued track.
+     */
+    val title: String? = null,
+    val artist: String? = null,
+    val albumName: String? = null,
+    val artworkUrl: String? = null,
 )
 
 /**

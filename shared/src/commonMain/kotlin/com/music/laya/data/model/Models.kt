@@ -141,6 +141,20 @@ data class Song(
      * player looks for a track's music video, and not kept anywhere.
      */
     val videoType: String? = null,
+    /**
+     * The ISRC of this recording, when the source that served the row knows
+     * it. Passed to the lyrics lookup, where it beats the name-based identify
+     * step — see [LyricsRepository][com.music.laya.data.lyrics.LyricsRepository].
+     * Null for every row whose source does not state one.
+     */
+    val isrc: String? = null,
+    /**
+     * Lyrics supplied with this track by the source that served it — line-timed
+     * LRC text when the source has it, plain text otherwise. The lyrics
+     * lookup prefers these over the provider race when present; null for
+     * every row whose source does not supply them.
+     */
+    val addonLyrics: String? = null,
 ) {
     /** Legacy derived property: true if and only if [queueTier] is [QueueTier.AUTOPLAY]. */
     val fromAutoplay: Boolean get() = queueTier == QueueTier.AUTOPLAY

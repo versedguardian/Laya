@@ -167,6 +167,21 @@ data class AddonTrack(
      * saved on the path that has to finish before audio starts.
      */
     @SerialName("streamURL") val streamURL: String? = null,
+    /**
+     * The lyrics for this track, as supplied by the source itself — line-timed
+     * LRC text (`[mm:ss.xx]` stamps) when the source has it, plain text
+     * otherwise. Optional: a source that does not publish lyrics omits it,
+     * and the player falls back to the provider lookup exactly as before.
+     * Read through [Song.addonLyrics][com.music.laya.data.model.Song.addonLyrics].
+     */
+    @SerialName("lyrics") val lyrics: String? = null,
+    /**
+     * The ISRC of this recording, when the source knows it. An ISRC names one
+     * recording and settles it, where a title and artist only name a song —
+     * see [LyricsRepository][com.music.laya.data.lyrics.LyricsRepository].
+     * Optional, and omitted by sources that do not carry one.
+     */
+    @SerialName("isrc") val isrc: String? = null,
 ) {
     val durationSec: Int? get() = duration?.takeIf { it > 0 }?.toInt()
 

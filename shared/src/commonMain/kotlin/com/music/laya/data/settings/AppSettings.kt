@@ -655,6 +655,8 @@ object AppSettings {
 
     /** The local playlists, as JSON. Null until first read; see [setLocalPlaylistsJson]. */
     val localPlaylistsJson = MutableStateFlow<String?>(null)
+    /** The hand-picked lyrics providers, as JSON. Null until first read; see [setLyricsPicksJson]. */
+    val lyricsPicksJson = MutableStateFlow<String?>(null)
 
     /**
      * Each album/playlist page's track-list order, keyed by browse id —
@@ -1065,6 +1067,7 @@ object AppSettings {
             ?: LibrarySort.DEFAULT
         detailSongSorts.value = readDetailSongSorts()
         localPlaylistsJson.value = prefs.getString(KEY_LOCAL_PLAYLISTS, null)
+        lyricsPicksJson.value = prefs.getString(KEY_LYRICS_PICKS, null)
         localMusicFolderUri.value = prefs.getString(KEY_LOCAL_MUSIC_FOLDER_URI, "").orEmpty()
         webdavUrl.value = prefs.getString(KEY_WEBDAV_URL, "").orEmpty()
         webdavUsername.value = prefs.getString(KEY_WEBDAV_USERNAME, "").orEmpty()
@@ -1921,6 +1924,11 @@ object AppSettings {
         if (value == null) prefs.edit().remove(KEY_LOCAL_PLAYLISTS).apply()
         else prefs.edit().putString(KEY_LOCAL_PLAYLISTS, value).apply()
     }
+    fun setLyricsPicksJson(value: String?) {
+        lyricsPicksJson.value = value
+        if (value == null) prefs.edit().remove(KEY_LYRICS_PICKS).apply()
+        else prefs.edit().putString(KEY_LYRICS_PICKS, value).apply()
+    }
 
     fun setDetailSongSort(browseId: String, value: SongSort) {
         detailSongSorts.value = detailSongSorts.value + (browseId to value)
@@ -2313,6 +2321,7 @@ object AppSettings {
     private const val KEY_DOWNLOADED_MUSIC_SORT = "downloaded_music_sort"
     private const val KEY_LIBRARY_SORT = "library_sort"
     private const val KEY_LOCAL_PLAYLISTS = "local_playlists_json"
+    private const val KEY_LYRICS_PICKS = "lyrics_picks_json"
     private const val KEY_DETAIL_SONG_SORTS = "detail_song_sorts"
     private const val KEY_LOCAL_MUSIC_VIEW_TYPE = "local_music_view_type"
     private const val KEY_DOWNLOADED_MUSIC_VIEW_TYPE = "downloaded_music_view_type"

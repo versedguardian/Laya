@@ -972,4 +972,9 @@
     <string name="lossless_renew_failed_body">Couldn’t renew it automatically. It ends in %1$d min; tap to try again.</string>
     <string name="lossless_renewed_until">%1$s renewed until %2$s</string>
     <string name="lossless_renew_failed">Couldn’t renew %1$s. Renew it yourself from the addon.</string>
+    <string name="lyrics_sources_order">Sources are tried in this order. Use the arrows to reorder them. The first source with lyrics wins unless syllable lyrics are prioritized.</string>
+    <string name="prioritize_syllable_lyrics">Prioritize syllable lyrics</string>
+    <string name="prioritize_syllable_lyrics_subtitle">Keep searching past a line-synced match for word-by-word lyrics</string>
+    <string name="reset_to_default">Reset to default</string>
+    <string name="import_playlist">Import playlist</string>
 </resources>

@@ -231,6 +231,8 @@ class AddonSource(
                             SourceTiers.qualityTier("${track.audioQuality} ${track.format}")
                         },
                         sourceHiRes = !track.isDolbyAtmos && track.isHiRes,
+                        isrc = track.isrc?.takeIf { it.isNotBlank() },
+                        addonLyrics = track.lyrics?.takeIf { it.isNotBlank() },
                     )
                 }
                 .toList()

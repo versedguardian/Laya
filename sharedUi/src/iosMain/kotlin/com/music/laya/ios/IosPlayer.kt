@@ -127,6 +127,16 @@ private class Opened(
     val sourceConfigId: String? = null,
     /** Direct Source Stream's answer: plays to the end, no second look. */
     val direct: Boolean = false,
+    /**
+     * The supplying source's own description of this recording — title, artist, album,
+     * artwork — as its catalogue states it, carried from [SourceStream]. Null throughout
+     * for YouTube's own audio and for a download, whose rows already carry their own
+     * description.
+     */
+    val suppliedTitle: String? = null,
+    val suppliedArtist: String? = null,
+    val suppliedAlbumName: String? = null,
+    val suppliedArtworkUrl: String? = null,
 )
 
 private class KaraokeSource(val url: String, val headers: Map<String, String>, val mime: String, val length: Long)
@@ -188,6 +198,12 @@ class IosPlayer(private val engine: AudioEngine, private val scope: CoroutineSco
     private var preloaded = -1
     /** Tracks whose current stream came from a source above YouTube, so a failure can fall back once. */
     private val offSite = mutableSetOf<String>()
+    /**
+     * The queued row a display-swapped entry is showing instead of, by video id — see
+     * [showSuppliedMetadata]. Present only while an entry shows a supplying source's
+     * description; [IosPlayerStore] holds the same rows across a restart.
+     */
+    private val originalDisplay = mutableMapOf<String, Song>()
     /** What [resolveInto] last handed the engine for each track, so Karaoke can decode the same bytes. */
     private val streams = mutableMapOf<String, KaraokeSource>()
     /** Entry ids of the upcoming tracks as they were before Shuffle, so turning it off can restore them. */
@@ -231,6 +247,12 @@ class IosPlayer(private val engine: AudioEngine, private val scope: CoroutineSco
             position.report(s.positionMs)
             announce() // mini player, lock screen card, Karaoke binding
         }
+        // Queued rows for entries the last run left showing a supplying source's description,
+        // so a revert after a restart still finds them. The store prunes these to the saved
+        // queue; anything left over from an older queue is dropped rather than restored.
+        IosPlayerStore.loadOriginals()
+            .filterKeys { id -> queue.any { it.videoId == id } }
+            .let { originalDisplay.putAll(it) }
         // Same moments Android saves: leaving the foreground (the progress cadence covers the rest).
         listOf("UIApplicationWillResignActiveNotification", "UIApplicationDidEnterBackgroundNotification").forEach {
             NSNotificationCenter.defaultCenter.addObserverForName(it, null, NSOperationQueue.mainQueue) { _ -> saveState() }
@@ -654,6 +676,10 @@ class IosPlayer(private val engine: AudioEngine, private val scope: CoroutineSco
             format = stream.format,
             pending = pending,
             sourceConfigId = stream.sourceConfigId,
+            suppliedTitle = stream.title,
+            suppliedArtist = stream.artist,
+            suppliedAlbumName = stream.albumName,
+            suppliedArtworkUrl = stream.artworkUrl,
         )
     }
 
@@ -719,7 +745,12 @@ class IosPlayer(private val engine: AudioEngine, private val scope: CoroutineSco
             val found = withTimeoutOrNull(DIRECT_LOOKUP_TIMEOUT_MS) { runCatching { lookup.await() }.getOrNull() }
             if (found != null) {
                 val o = fromSource(found)
-                return Opened(o.url, o.headers, o.mime, o.length, o.sourceName, o.format, sourceConfigId = o.sourceConfigId, direct = true)
+                return Opened(
+                    o.url, o.headers, o.mime, o.length, o.sourceName, o.format,
+                    sourceConfigId = o.sourceConfigId, direct = true,
+                    suppliedTitle = o.suppliedTitle, suppliedArtist = o.suppliedArtist,
+                    suppliedAlbumName = o.suppliedAlbumName, suppliedArtworkUrl = o.suppliedArtworkUrl,
+                )
             }
             val onYouTube = youtube(song.videoId)
             return if (lookup.isActive) Opened(onYouTube.url, onYouTube.headers, onYouTube.mime, onYouTube.length, onYouTube.sourceName, pending = lookup)
@@ -753,6 +784,45 @@ class IosPlayer(private val engine: AudioEngine, private val scope: CoroutineSco
         if (!next) watchUpgrade(song, o)
     }
 
+    /**
+     * Shows the supplying source's own description of the playing track in the queue and on the
+     * player — title, artist, album, artwork — in place of the queued row's, without touching
+     * the entry's identity (video id, queue-entry id) or its duration. An [Opened] without a
+     * source description puts the queued row back, which is what a revert or a fallback to
+     * YouTube wants. Only the entry now playing is ever rewritten: a prefetched next track
+     * keeps the queued row's description until it starts.
+     */
+    private fun showSuppliedMetadata(song: Song, opened: Opened) {
+        val at = index
+        if (at !in queue.indices || queue[at].videoId != song.videoId) return
+        val current = queue[at]
+        val supplied = opened.suppliedTitle != null || opened.suppliedArtist != null ||
+            opened.suppliedAlbumName != null || opened.suppliedArtworkUrl != null
+        if (supplied) {
+            val updated = current.copy(
+                title = opened.suppliedTitle ?: current.title,
+                artist = opened.suppliedArtist ?: current.artist,
+                albumName = opened.suppliedAlbumName ?: current.albumName,
+                thumbnailUrl = opened.suppliedArtworkUrl ?: current.thumbnailUrl,
+            )
+            if (updated == current) return
+            if (originalDisplay[song.videoId] == null) {
+                originalDisplay[song.videoId] = current
+                IosPlayerStore.saveOriginal(song.videoId, current)
+            }
+            queue = queue.toMutableList().also { it[at] = updated }
+            IosPlayerStore.saveQueue(queue, at)
+            announce()
+        } else {
+            val original = originalDisplay.remove(song.videoId) ?: return
+            IosPlayerStore.dropOriginal(song.videoId)
+            if (original == current) return
+            queue = queue.toMutableList().also { it[at] = original }
+            IosPlayerStore.saveQueue(queue, at)
+            announce()
+        }
+    }
+
     /** Gives the engine [o] and records what it is, for Karaoke and the nerd stats. */
     private fun hand(song: Song, o: Opened, next: Boolean, swap: Boolean = false) {
         streams[song.videoId] = KaraokeSource(o.url, o.headers, o.mime, o.length)
@@ -775,6 +845,10 @@ class IosPlayer(private val engine: AudioEngine, private val scope: CoroutineSco
             // Queued behind the engine's own hop to the main thread, so it lands after the old track is stopped.
             scope.launch { handing = false }
         }
+        // The queue entry shows what is actually playing: a supplying source's own description
+        // in place of the queued row's, or the queued row again on a revert or a YouTube fallback.
+        // A prefetched next track (next = true) keeps the queued row's description until it starts.
+        if (!next) showSuppliedMetadata(song, o)
     }
 
     /**
@@ -1311,6 +1385,7 @@ class IosPlayer(private val engine: AudioEngine, private val scope: CoroutineSco
         val now = song
         if (now != null && queued != null) {
             playingOpened = now.videoId to queued
+            showSuppliedMetadata(now, queued) // a gapless start never went through hand(next = false)
             watchUpgrade(now, queued) // a gapless start gets the second look a tapped one does
         }
         position.report(0)

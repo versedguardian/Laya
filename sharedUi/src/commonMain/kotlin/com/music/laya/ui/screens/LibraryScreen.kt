@@ -30,10 +30,12 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.runtime.Composable
@@ -87,6 +89,13 @@ fun LibraryScreen(
     /** Overrides the "New playlist" tile's subtitle; null keeps the YouTube wording. */
     newPlaylistSubtitle: String? = null,
     onImportSpotifyPlaylist: (() -> Unit)? = null,
+    /**
+     * iOS only: group the on-device playlists under the Playlists section
+     * instead of drawing them as their own shelf above it — see
+     * [PlaylistShelf]. Off everywhere else, so Android and desktop keep
+     * the shelf above the playlists exactly as it is.
+     */
+    groupDeviceItemsUnderPlaylists: Boolean = false,
     /**
      * A shelf's "Show all" — every shelf's row here stops at five cards (see
      * [LibraryGridShelf]), so this is the only way to reach whatever didn't
@@ -146,7 +155,9 @@ fun LibraryScreen(
             if (links.isNotEmpty()) {
                 item(key = "links") { LibraryLinkList(links = links, onClick = onShelfItemClick) }
             }
-            if (deviceItems.isNotEmpty()) {
+            // Grouped (iOS): the on-device row is drawn inside the Playlists
+            // section below, not as a shelf of its own above it.
+            if (deviceItems.isNotEmpty() && !groupDeviceItemsUnderPlaylists) {
                 item(key = "shelf:$onDevice") {
                     val onDeviceShelf = HomeShelf(title = onDevice, items = deviceItems)
                     LibraryGridShelf(
@@ -168,6 +179,9 @@ fun LibraryScreen(
                         newPlaylistSubtitle = newPlaylistSubtitle,
                         onImportSpotifyPlaylist = onImportSpotifyPlaylist,
                         onShowAll = { onShowAll(emptyPlaylists) },
+                        deviceItems = deviceItems,
+                        groupDeviceItems = groupDeviceItemsUnderPlaylists,
+                        onShowAllDevice = { onShowAll(HomeShelf(title = onDevice, items = deviceItems)) },
                     )
                 }
                 item {
@@ -201,6 +215,9 @@ fun LibraryScreen(
                                 newPlaylistSubtitle = newPlaylistSubtitle,
                                 onImportSpotifyPlaylist = onImportSpotifyPlaylist,
                                 onShowAll = { onShowAll(emptyPlaylists) },
+                                deviceItems = deviceItems,
+                                groupDeviceItems = groupDeviceItemsUnderPlaylists,
+                                onShowAllDevice = { onShowAll(HomeShelf(title = onDevice, items = deviceItems)) },
                             )
                         }
                     }
@@ -217,6 +234,9 @@ fun LibraryScreen(
                                     onImportSpotifyPlaylist = onImportSpotifyPlaylist,
                                     onShowAll = { onShowAll(pinnedFirst) },
                                     pinnedPlaylists = pinnedPlaylists,
+                                    deviceItems = deviceItems,
+                                    groupDeviceItems = groupDeviceItemsUnderPlaylists,
+                                    onShowAllDevice = { onShowAll(HomeShelf(title = onDevice, items = deviceItems)) },
                                 )
                             } else {
                                 LibraryGridShelf(
@@ -306,6 +326,10 @@ private val LINK_ICON_GAP = 16.dp
  * The one shelf on this page that can be written to: it leads with the tile
  * that creates a playlist, and holding a card gets rename and delete on top of
  * the queue actions every other shelf's menu offers.
+ *
+ * Grouped (iOS): the tiles become two small buttons above the row instead,
+ * and the on-device playlists follow it as a third row under the same
+ * section.
  */
 @Composable
 private fun PlaylistShelf(
@@ -317,7 +341,49 @@ private fun PlaylistShelf(
     onImportSpotifyPlaylist: (() -> Unit)? = null,
     onShowAll: () -> Unit,
     pinnedPlaylists: List<String> = emptyList(),
+    /**
+     * The on-device playlists, drawn as the third row under this section
+     * when [groupDeviceItems] is set. Empty unless the caller grouped them
+     * here; they are plain [ShelfItem]s either way, and nothing in this
+     * function knows where any of them came from.
+     */
+    deviceItems: List<ShelfItem> = emptyList(),
+    /** See [LibraryScreen]'s `groupDeviceItemsUnderPlaylists`. */
+    groupDeviceItems: Boolean = false,
+    /** "Show all" for the on-device row; unused unless [groupDeviceItems]. */
+    onShowAllDevice: (() -> Unit)? = null,
 ) {
+    if (groupDeviceItems) {
+        // Three rows under one section: the actions first, then the
+        // account's playlists, then the playlists kept on this device.
+        // Nothing here changes what any row does — the buttons call the
+        // same handlers the leading tiles called, and both rows are the
+        // same LibraryGridShelf the two shelves already used. The
+        // on-device row deliberately gets no pinnedPlaylists, matching
+        // the standalone shelf it replaces.
+        Column {
+            PlaylistActionRow(
+                onNewPlaylist = onNewPlaylist,
+                onImportSpotifyPlaylist = onImportSpotifyPlaylist,
+            )
+            LibraryGridShelf(
+                shelf = shelf,
+                onItemClick = onItemClick,
+                onItemLongPress = onItemLongPress,
+                onShowAll = onShowAll,
+                pinnedPlaylists = pinnedPlaylists,
+            )
+            if (deviceItems.isNotEmpty()) {
+                LibraryGridShelf(
+                    shelf = HomeShelf(title = stringResource(Res.string.on_device), items = deviceItems),
+                    onItemClick = onItemClick,
+                    onItemLongPress = onItemLongPress,
+                    onShowAll = onShowAllDevice ?: {},
+                )
+            }
+        }
+        return
+    }
     LibraryGridShelf(
         shelf = shelf,
         onItemClick = onItemClick,
@@ -346,6 +412,47 @@ private fun PlaylistShelf(
     )
 }
 
+/**
+ * The two small actions at the head of the grouped playlist section —
+ * the same pair the leading tiles offered, as buttons instead of cards.
+ * The shape is the search page's paired outlined buttons (the play /
+ * playlist pair on a search result in `SearchScreen.kt`): icon, a 6dp
+ * gap, label, one colour. "Import playlist" opens the same import flow
+ * the tile opened; only its label drops the service name, since the
+ * dialog that opens names it.
+ */
+@Composable
+private fun PlaylistActionRow(
+    onNewPlaylist: () -> Unit,
+    onImportSpotifyPlaylist: (() -> Unit)?,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        OutlinedButton(
+            onClick = onNewPlaylist,
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+        ) {
+            Icon(LayaIcons.Plus, contentDescription = null)
+            Spacer(Modifier.width(6.dp))
+            Text(stringResource(Res.string.new_playlist))
+        }
+        if (onImportSpotifyPlaylist != null) {
+            OutlinedButton(
+                onClick = onImportSpotifyPlaylist,
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+            ) {
+                Icon(LayaIcons.Download, contentDescription = null)
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(Res.string.import_playlist))
+            }
+        }
+    }
+}
+
+/** A Library shelf's preview row never swipes past this many cards. */
+private const val LIBRARY_ROW_MAX_ITEMS = 5
 /** A Library shelf's preview row never swipes past this many cards. */
 private const val LIBRARY_ROW_MAX_ITEMS = 5
 

@@ -94,6 +94,8 @@ object LyricsRepository {
         order: List<LyricsSource> = LyricsSource.entries,
         prioritizeSyllableSync: Boolean = false,
         isrc: String? = null,
+        /** Lyrics supplied with the track by its own source, if it provided any. */
+        addonLyrics: String? = null,
         /** Called from the provider job itself, including for lazily-started providers. */
         onSourceStarted: ((LyricsSource) -> Unit)? = null,
         /**
@@ -114,11 +116,15 @@ object LyricsRepository {
         val searchTitle = title.forLyricsSearch()
         val searchArtist = artist.artistForLyricsSearch()
 
+        // Lyrics the track itself carries, if any — the race's top source
+        // answers from these, so there is nothing to identify for.
+        val suppliedLyrics = addonLyrics?.takeIf { it.isNotBlank() }
+
         // Settled before anyone is asked for words, so every source that can
         // name the recording does. What the caller knows beats what we worked
         // out last time, and both beat asking again.
         val known = isrc?.takeIf { it.isNotBlank() } ?: synchronized(isrcLock) { isrcs.remove(videoId)?.also { isrcs[videoId] = it } }
-        val hit = if (known == null) {
+        val hit = if (known == null && !(suppliedLyrics != null && LyricsSource.ADDON in sequence)) {
             identify(videoId, searchTitle, searchArtist, durationMs, album, sequence)
         } else {
             null
@@ -143,6 +149,7 @@ object LyricsRepository {
                         recording,
                         hit,
                         documents::get,
+                        suppliedLyrics,
                     )?.let { result(source, it) }
                     onSourceResult?.invoke(source, found)
                     found
@@ -208,6 +215,8 @@ object LyricsRepository {
         hit: BiniLyrics.Hit?,
         /** Fetches a document once per lookup, however many sources want it. */
         get: suspend (String) -> String?,
+        /** Lyrics supplied with the track by its own source, if it provided any. */
+        addonLyrics: String? = null,
     ): List<LyricLine>? {
         val found = when (source) {
             LyricsSource.LRC_RED -> LrcRed.lyrics(title, artist, durationMs, isrc, get)
@@ -231,8 +240,29 @@ object LyricsRepository {
             LyricsSource.KUGOU -> KuGou.lyrics(title, artist, durationMs, album)
             LyricsSource.MEGALOBIZ -> Megalobiz.lyrics(title, artist)
             LyricsSource.GENIUS -> Genius.lyrics(title, artist)
+            LyricsSource.ADDON -> addonLyrics?.let(::parseAddonLyrics)
         }
         return found
+    }
+
+    /**
+     * Lyrics a source supplied with the track, as lines.
+     *
+     * Line-timed LRC goes through [LrcLib.parseLrc] unchanged, so word stamps
+     * inside it still make word-synced lines. Plain text has no stamps to
+     * parse — each non-blank line becomes a line at time 0, which is what the
+     * player already shows for a plain result. Lines that are only an LRC
+     * metadata tag are dropped rather than shown as lyrics.
+     */
+    private fun parseAddonLyrics(text: String): List<LyricLine>? {
+        val timed = LrcLib.parseLrc(text)
+        if (timed.isNotEmpty()) return timed
+        val plain = text.lineSequence()
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && !it.startsWith("[") }
+            .map { LyricLine(0L, it) }
+            .toList()
+        return plain.takeIf { it.isNotEmpty() }
     }
 
     /**
