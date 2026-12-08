@@ -61,6 +61,7 @@ import com.music.laya.data.model.PlaylistPrivacy
 import com.music.laya.data.model.ROW_ART_PX
 import com.music.laya.data.model.Song
 import com.music.laya.data.model.UserPlaylist
+import com.music.laya.data.playlists.LocalPlaylist
 import com.music.laya.data.model.artworkAt
 import com.music.laya.ui.components.thumbnailBorder
 import com.music.laya.ui.icons.LayaIcons
@@ -92,11 +93,16 @@ fun PlaylistPickerSheet(
     modifier: Modifier = Modifier,
     song: Song? = null,
     startCreating: Boolean = false,
+    /** The device's own playlists; empty hides the local section. */
+    localPlaylists: List<LocalPlaylist> = emptyList(),
+    /** Null hides the local section — callers that only add to YouTube. */
+    onAddToLocal: ((List<LocalPlaylist>) -> Unit)? = null,
 ) {
     var creating by remember { mutableStateOf(startCreating) }
     // By id rather than by value: the list is re-fetched under an open sheet,
     // and a refreshed row must stay ticked.
     var selected by remember { mutableStateOf(emptySet<String>()) }
+    var localSelected by remember { mutableStateOf(emptySet<String>()) }
 
     if (creating) {
         NewPlaylistForm(
@@ -185,6 +191,38 @@ fun PlaylistPickerSheet(
                 }
             }
         }
+        if (onAddToLocal != null && localPlaylists.isNotEmpty()) {
+            HorizontalDivider(
+                modifier = Modifier.padding(vertical = 6.dp),
+                thickness = 0.5.dp,
+                color = MaterialTheme.colorScheme.outline,
+            )
+            SheetHeading(
+                stringResource(R.string.on_device).uppercase(Locale.getDefault()),
+            )
+            LazyColumn(Modifier.heightIn(max = 320.dp)) {
+                items(localPlaylists, key = { it.id }) { playlist ->
+                    val ticked = playlist.id in localSelected
+                    LocalPlaylistRow(
+                        playlist = playlist,
+                        selected = ticked,
+                        onClick = {
+                            localSelected = if (ticked) localSelected - playlist.id else localSelected + playlist.id
+                        },
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Button(
+                onClick = { onAddToLocal(localPlaylists.filter { it.id in localSelected }) },
+                enabled = localSelected.isNotEmpty(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 22.dp),
+            ) {
+                Text(stringResource(R.string.add_to_playlist))
+            }
+        }
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -225,6 +263,51 @@ private fun PlaylistRow(playlist: UserPlaylist, selected: Boolean, onClick: () -
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+        }
+        Spacer(Modifier.width(12.dp))
+        Icon(
+            imageVector = if (selected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+            contentDescription = null,
+            tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(24.dp),
+        )
+    }
+}
+
+@Composable
+private fun LocalPlaylistRow(playlist: LocalPlaylist, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 22.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AsyncImage(
+            model = playlist.entries.firstOrNull { !it.artworkUrl.isNullOrBlank() }?.artworkUrl.artworkAt(ROW_ART_PX),
+            contentDescription = null,
+            modifier = Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(7.dp))
+                .thumbnailBorder(RoundedCornerShape(7.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+        )
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = playlist.title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = stringResource(R.string.local_playlist_subtitle, playlist.entries.size),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
         Spacer(Modifier.width(12.dp))
         Icon(

@@ -653,6 +653,9 @@ object AppSettings {
     val homeRecentsViewType = MutableStateFlow(LibraryViewType.LIST)
     val librarySort = MutableStateFlow(LibrarySort.DEFAULT)
 
+    /** The local playlists, as JSON. Null until first read; see [setLocalPlaylistsJson]. */
+    val localPlaylistsJson = MutableStateFlow<String?>(null)
+
     /**
      * Each album/playlist page's track-list order, keyed by browse id —
      * Spotify-style, every page keeps its own. A page never touched reads as
@@ -1061,6 +1064,7 @@ object AppSettings {
             ?.let { saved -> LibrarySort.entries.firstOrNull { it.name == saved } }
             ?: LibrarySort.DEFAULT
         detailSongSorts.value = readDetailSongSorts()
+        localPlaylistsJson.value = prefs.getString(KEY_LOCAL_PLAYLISTS, null)
         localMusicFolderUri.value = prefs.getString(KEY_LOCAL_MUSIC_FOLDER_URI, "").orEmpty()
         webdavUrl.value = prefs.getString(KEY_WEBDAV_URL, "").orEmpty()
         webdavUsername.value = prefs.getString(KEY_WEBDAV_USERNAME, "").orEmpty()
@@ -1909,6 +1913,15 @@ object AppSettings {
         prefs.edit().putString(KEY_LIBRARY_SORT, value.name).apply()
     }
 
+    /** Whether the preferences are open; false before `init` and in unit tests. */
+    val isInitialized: Boolean get() = this::prefs.isInitialized
+
+    fun setLocalPlaylistsJson(value: String?) {
+        localPlaylistsJson.value = value
+        if (value == null) prefs.edit().remove(KEY_LOCAL_PLAYLISTS).apply()
+        else prefs.edit().putString(KEY_LOCAL_PLAYLISTS, value).apply()
+    }
+
     fun setDetailSongSort(browseId: String, value: SongSort) {
         detailSongSorts.value = detailSongSorts.value + (browseId to value)
         prefs.edit().putString(
@@ -2299,6 +2312,7 @@ object AppSettings {
     private const val KEY_LOCAL_MUSIC_SORT = "local_music_sort"
     private const val KEY_DOWNLOADED_MUSIC_SORT = "downloaded_music_sort"
     private const val KEY_LIBRARY_SORT = "library_sort"
+    private const val KEY_LOCAL_PLAYLISTS = "local_playlists_json"
     private const val KEY_DETAIL_SONG_SORTS = "detail_song_sorts"
     private const val KEY_LOCAL_MUSIC_VIEW_TYPE = "local_music_view_type"
     private const val KEY_DOWNLOADED_MUSIC_VIEW_TYPE = "downloaded_music_view_type"

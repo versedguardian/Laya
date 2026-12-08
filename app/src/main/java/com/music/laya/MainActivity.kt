@@ -942,12 +942,12 @@ private fun LayaApp(
     }
     // Playlists imported without (or instead of) a YouTube Music account live
     // in the app's own store, and sit on the same shelf as the downloaded ones.
-    val localPlaylists by com.music.laya.data.spotify.LocalPlaylistStore.playlists.collectAsStateWithLifecycle()
+    val localPlaylists by com.music.laya.data.playlists.LocalPlaylists.playlists.collectAsStateWithLifecycle()
     val localPlaylistItems = localPlaylists.map { playlist ->
         ShelfItem(
             title = playlist.title,
-            subtitle = stringResource(R.string.local_playlist_subtitle, playlist.songs.size),
-            thumbnailUrl = playlist.songs.firstOrNull { !it.thumbnailUrl.isNullOrBlank() }?.thumbnailUrl,
+            subtitle = stringResource(R.string.local_playlist_subtitle, playlist.entries.size),
+            thumbnailUrl = playlist.entries.firstOrNull { !it.artworkUrl.isNullOrBlank() }?.artworkUrl,
             videoId = null,
             browseId = playlist.browseId,
         )
@@ -971,7 +971,7 @@ private fun LayaApp(
         val folder = LocalGroups.folderOf(open) ?: open
         if (openPage.songs !is UiState.Loading &&
             (folder == "local:downloads" || folder == CACHE_FOLDER_BROWSE_ID || Downloads.recordIdOf(open) != null ||
-                com.music.laya.data.spotify.LocalPlaylistStore.getPlaylist(open) != null)
+                com.music.laya.data.playlists.LocalPlaylists.getPlaylist(open) != null)
         ) {
             viewModel.reloadLocalDetail(open)
         }
@@ -4707,6 +4707,12 @@ private fun LayaApp(
                         viewModel.createPlaylistWithVideoIds(title, privacy, songs.map { it.videoId }.distinct(), songs)
                         dismiss()
                     },
+                    localPlaylists = localPlaylists,
+                    onAddToLocal = { picked ->
+                        picked.forEach { playlist -> songs.forEach { com.music.laya.data.playlists.LocalPlaylists.addSong(playlist.id, it) } }
+                        showQueueNotice(context.getString(R.string.song_added_to_playlist))
+                        dismiss()
+                    },
                 )
             }
         }
@@ -4750,6 +4756,14 @@ private fun LayaApp(
                     },
                     onCreate = { title, privacy ->
                         viewModel.createPlaylist(title, privacy, target)
+                        dismiss()
+                    },
+                    localPlaylists = localPlaylists,
+                    onAddToLocal = { picked ->
+                        target?.let { song ->
+                            picked.forEach { playlist -> com.music.laya.data.playlists.LocalPlaylists.addSong(playlist.id, song) }
+                            showQueueNotice(context.getString(R.string.song_added_to_playlist))
+                        }
                         dismiss()
                     },
                 )
@@ -4927,7 +4941,12 @@ private fun LayaApp(
                         browseActions = null
                     }
                 },
-                onRename = playlist?.let { p ->
+                onRename = target.browseId?.let { com.music.laya.data.playlists.LocalPlaylists.getPlaylist(it) }?.let { local ->
+                    { name: String ->
+                        browseActions = null
+                        com.music.laya.data.playlists.LocalPlaylists.rename(local.id, name)
+                    }
+                } ?: playlist?.let { p ->
                     { name: String ->
                         browseActions = null
                         viewModel.renamePlaylist(p, name)
@@ -4960,7 +4979,12 @@ private fun LayaApp(
                         }
                     }
                 },
-                onDelete = playlist?.let { p ->
+                onDelete = target.browseId?.let { com.music.laya.data.playlists.LocalPlaylists.getPlaylist(it) }?.let { local ->
+                    {
+                        browseActions = null
+                        com.music.laya.data.playlists.LocalPlaylists.delete(local.id)
+                    }
+                } ?: playlist?.let { p ->
                     {
                         browseActions = null
                         viewModel.deletePlaylist(p)

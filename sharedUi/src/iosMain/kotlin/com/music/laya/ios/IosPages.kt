@@ -304,6 +304,10 @@ internal fun IosSongMenu(
     disliked: Boolean? = null,
     onToggleDislike: () -> Unit = {},
     onAddToPlaylist: (() -> Unit)? = null,
+    /** Null hides the row. Not offered for rows still waiting on their match. */
+    onAddToLocalPlaylist: (() -> Unit)? = null,
+    /** Set only when the menu was opened from a local playlist's page. */
+    onRemoveFromLocalPlaylist: (() -> Unit)? = null,
     onSongInfo: (() -> Unit)? = null,
     /** Player-only rows, like Android's showSleepTimer / onCopyLog; null hides them. */
     sleepStatus: String? = null,
@@ -362,6 +366,8 @@ internal fun IosSongMenu(
             liked?.let { Action(if (it) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (it) stringResource(Res.string.remove_from_liked) else stringResource(Res.string.like), onToggleLike) }
             disliked?.let { Action(if (it) Icons.Rounded.ThumbDown else Icons.Rounded.ThumbDownOffAlt, if (it) stringResource(Res.string.undo_dislike) else stringResource(Res.string.dislike), onToggleDislike) }
             onAddToPlaylist?.let { Action(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(Res.string.add_to_playlist), it) }
+            onAddToLocalPlaylist?.let { Action(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(Res.string.add_to_local_playlist), it) }
+            onRemoveFromLocalPlaylist?.let { Action(Icons.Rounded.Remove, stringResource(Res.string.remove_from_playlist), it) }
             onRemoveFromHistory?.let { Action(Icons.Rounded.History, stringResource(Res.string.remove_from_history), it) }
             DownloadRow(song)
             Action(Icons.AutoMirrored.Rounded.PlaylistPlay, stringResource(Res.string.play_next), onPlayNext)

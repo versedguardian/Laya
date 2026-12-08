@@ -59,8 +59,21 @@ private class AndroidAppSettingsHost(
 fun AppSettings.init(context: Context, authStore: AuthStore) {
     val prefs = context.getSharedPreferences("laya_settings", Context.MODE_PRIVATE)
     init(SharedPreferencesSettings(prefs), AndroidAppSettingsHost(prefs, authStore))
-    com.music.laya.data.spotify.LocalPlaylistStore.init(context)
+    migrateLegacyLocalPlaylists(context)
     watchConnection(context)
+}
+
+/**
+ * One-time move of the playlists the Android-only store kept into the shared
+ * store. The old file is cleared after a successful import, so this is a
+ * no-op on the next launch — and the shared import itself skips ids that are
+ * already there.
+ */
+private fun migrateLegacyLocalPlaylists(context: Context) {
+    val legacy = context.getSharedPreferences("laya_local_playlists", Context.MODE_PRIVATE)
+    val raw = legacy.getString("playlists_json", null) ?: return
+    com.music.laya.data.playlists.LocalPlaylists.importLegacyJson(raw)
+    legacy.edit().remove("playlists_json").apply()
 }
 
 /**

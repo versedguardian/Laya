@@ -1198,12 +1198,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         onResult?.invoke(created.browseId, created.title, false)
                     },
                     onFailure = {
-                        val local = com.music.laya.data.spotify.LocalPlaylistStore.savePlaylist(name, songs)
+                        val local = com.music.laya.data.playlists.LocalPlaylists.savePlaylist(name, songs)
                         onResult?.invoke(local.browseId, local.title, true)
                     },
                 )
             } else {
-                val local = com.music.laya.data.spotify.LocalPlaylistStore.savePlaylist(name, songs)
+                val local = com.music.laya.data.playlists.LocalPlaylists.savePlaylist(name, songs)
                 onResult?.invoke(local.browseId, local.title, true)
             }
         }
@@ -2741,7 +2741,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             var monthlyListenerCount: String? = null
             /** Whether this artist is subscribed to — see [DetailPage.subscription]. */
             var subscription: SubscriptionState? = null
-            val localPlaylist = com.music.laya.data.spotify.LocalPlaylistStore.getPlaylist(browseId)
+            val localPlaylist = com.music.laya.data.playlists.LocalPlaylists.getPlaylist(browseId)
             val remote = remoteLibrary(browseId)
             // A release downloaded whole and opened by its YouTube id — the
             // Playlists shelf, a search hit — used to wait on the network for
@@ -2760,8 +2760,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             if (localPlaylist != null) {
                 name = localPlaylist.title
-                credit = getApplication<Application>().getString(R.string.local_playlist_subtitle, localPlaylist.songs.size)
-                artwork = localPlaylist.songs.firstOrNull { !it.thumbnailUrl.isNullOrBlank() }?.thumbnailUrl
+                credit = getApplication<Application>().getString(R.string.local_playlist_subtitle, localPlaylist.entries.size)
+                artwork = localPlaylist.entries.firstOrNull { !it.artworkUrl.isNullOrBlank() }?.artworkUrl
             }
             val local = localPageState(browseId)
             val state = when {
@@ -2977,8 +2977,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         fun nonEmpty(songs: List<Song>, empty: () -> String): UiState<List<Song>> =
             if (songs.isEmpty()) UiState.Error(empty()) else UiState.Success(songs)
 
-        com.music.laya.data.spotify.LocalPlaylistStore.getPlaylist(browseId)?.let { playlist ->
-            return nonEmpty(playlist.songs) { text(R.string.spotify_import_empty_playlist) }
+        com.music.laya.data.playlists.LocalPlaylists.getPlaylist(browseId)?.let { playlist ->
+            return nonEmpty(playlist.toSongs()) { text(R.string.spotify_import_empty_playlist) }
         }
         remoteLibrary(browseId)?.let { return remoteSongsState(it) }
         LocalGroups.folderOf(browseId)?.let { folderId ->

@@ -107,11 +107,14 @@ import com.music.laya.data.model.EntityType
 import com.music.laya.data.model.SearchFilter
 import com.music.laya.data.model.SearchHistoryEntity
 import com.music.laya.data.model.toSong
+import com.music.laya.data.model.isMatchPending
+import com.music.laya.data.playlists.LocalPlaylists
 import com.music.laya.ui.screens.SegmentedControl
 import com.music.laya.sharedui.resources.library
 import com.music.laya.sharedui.resources.search_source_addons
 import com.music.laya.sharedui.resources.search_source_youtube
 import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.pluralStringResource
 import kotlinx.coroutines.delay
 import com.music.laya.data.model.SearchResult
 import com.music.laya.data.model.ShelfItem
@@ -237,9 +240,20 @@ fun LayaIosApp(engine: AudioEngine, onStatusBarLight: (Boolean) -> Unit = {}) {
     // Pushed pages (one global stack; a tab tap clears it) and the long-press menu.
     var stack by remember { mutableStateOf(emptyList<IosPage>()) }
     var menuSong by remember { mutableStateOf<Song?>(null) }
+    var showCreateLocalPlaylist by remember { mutableStateOf(false) }
+    var localPlaylistTarget by remember { mutableStateOf<Song?>(null) }
+    var localPlaylistMenuId by remember { mutableStateOf<String?>(null) }
+    /** The local playlist the open song menu was raised from, if any. */
+    var menuFromLocalPlaylist by remember { mutableStateOf<String?>(null) }
+    val localPlaylists by LocalPlaylists.playlists.collectAsState()
     // The menu was opened on the account history page: it offers Remove from history.
     var menuFromHistory by remember { mutableStateOf(false) }
-    LaunchedEffect(menuSong) { if (menuSong == null) menuFromHistory = false }
+    LaunchedEffect(menuSong) {
+        if (menuSong == null) {
+            menuFromHistory = false
+            menuFromLocalPlaylist = null
+        }
+    }
     val repeat by AppSettings.repeatMode.collectAsState()
     val shuffle by AppSettings.shuffleEnabled.collectAsState()
     val autoplay by AppSettings.autoplay.collectAsState()
@@ -1031,7 +1045,13 @@ fun LayaIosApp(engine: AudioEngine, onStatusBarLight: (Boolean) -> Unit = {}) {
                                         var activeShelf by remember { mutableStateOf<HomeShelf?>(null) }
                                         // The Downloads page is rebuilt as songs are saved or deleted.
                                         val downloaded by IosDownloads.savedIds.collectAsState()
-                                        val loaded = if (top.page.browseId == DOWNLOADS_BROWSE_ID) remember(downloaded) { IosDownloads.page() } else top.page
+                                        val loaded = if (top.page.browseId == DOWNLOADS_BROWSE_ID) remember(downloaded) { IosDownloads.page() }
+                                        else if (top.page.browseId.startsWith(LocalPlaylists.BROWSE_ID_PREFIX)) remember(localPlaylists) {
+                                            val playlist = LocalPlaylists.getPlaylist(top.page.browseId)
+                                            playlist?.toDetailPage(
+                                                pluralStringResource(Res.plurals.song_count_plural, playlist.entries.size, playlist.entries.size),
+                                            ) ?: top.page
+                                        } else top.page
                                         // The release's save and the artist's subscribe star, as Android's toggleLibrary /
                                         // toggleSubscription: flipped at once, put back if YouTube refuses, and the Library
                                         // reloaded once it takes, since its Albums / Subscriptions shelves are now out of date.
@@ -1064,7 +1084,12 @@ fun LayaIosApp(engine: AudioEngine, onStatusBarLight: (Boolean) -> Unit = {}) {
                                                     player.play(playable, playable.indexOf(picked).coerceAtLeast(0))
                                                 }
                                             },
-                                            onSongLongPress = { menuSong = it },
+                                            onSongLongPress = {
+                                                menuSong = it
+                                                menuFromLocalPlaylist = top.page.browseId.takeIf { id ->
+                                                    id.startsWith(LocalPlaylists.BROWSE_ID_PREFIX)
+                                                }
+                                            },
                                             onSongSwipe = ::swipe,
                                             onShuffle = { songs ->
                                                 if (songs.isNotEmpty()) {
@@ -1271,12 +1296,25 @@ fun LayaIosApp(engine: AudioEngine, onStatusBarLight: (Boolean) -> Unit = {}) {
                                 state = library,
                                 listState = libraryList,
                                 onShelfItemClick = {
-                                    if (it.browseId == SPOTIFY_BROWSE_ID) stack = stack + IosPage.Spotify
+                                    if (it.browseId?.startsWith(LocalPlaylists.BROWSE_ID_PREFIX) == true) {
+                                        LocalPlaylists.getPlaylist(it.browseId!!)?.let { playlist ->
+                                            stack = stack + IosPage.Detail(
+                                                playlist.toDetailPage(
+                                                    pluralStringResource(Res.plurals.song_count_plural, playlist.entries.size, playlist.entries.size),
+                                                ),
+                                            )
+                                        }
+                                    } else if (it.browseId == SPOTIFY_BROWSE_ID) stack = stack + IosPage.Spotify
                                     else if (it.browseId == DOWNLOADS_BROWSE_ID) stack = stack + IosPage.Detail(IosDownloads.page())
                                     else it.toSong()?.let { s -> player.play(listOf(s), 0) } ?: openShelfItem(it)
                                 },
-                                onShelfItemLongPress = { it.toSong()?.let { s -> menuSong = s } },
-                                onNewPlaylist = {},
+                                onShelfItemLongPress = {
+                                    if (it.browseId?.startsWith(LocalPlaylists.BROWSE_ID_PREFIX) == true) {
+                                        localPlaylistMenuId = it.browseId
+                                    } else it.toSong()?.let { s -> menuSong = s }
+                                },
+                                onNewPlaylist = { showCreateLocalPlaylist = true },
+                                newPlaylistSubtitle = stringResource(Res.string.saved_on_this_device),
                                 onShowAll = { stack = stack + IosPage.ShowAll(it) },
                                 replay = {
                                     LibraryReplayEntry(
@@ -1318,7 +1356,11 @@ fun LayaIosApp(engine: AudioEngine, onStatusBarLight: (Boolean) -> Unit = {}) {
                                         logo = Res.drawable.spotify_logo,
                                     ).takeIf { spotifyConnected },
                                 ),
-                                deviceItems = emptyList(),
+                                deviceItems = localPlaylists.map {
+                                    it.toShelfItem(
+                                        pluralStringResource(Res.plurals.song_count_plural, it.entries.size, it.entries.size),
+                                    )
+                                },
                             )
                             else -> SearchScreen(
                                 query = query,
@@ -1527,6 +1569,10 @@ fun LayaIosApp(engine: AudioEngine, onStatusBarLight: (Boolean) -> Unit = {}) {
                             disliked = if (signedIn) isDisliked(m.videoId) else null,
                             onToggleDislike = { toggleDislike(m.videoId) },
                             onAddToPlaylist = if (signedIn) ({ playlistTarget = m }) else null,
+                            onAddToLocalPlaylist = if (!m.isMatchPending) ({ localPlaylistTarget = m }) else null,
+                            onRemoveFromLocalPlaylist = menuFromLocalPlaylist?.let { id ->
+                                ({ LocalPlaylists.removeSong(id, m.videoId) })
+                            },
                             onSongInfo = { infoTarget = m },
                             onRemoveFromHistory = if (menuFromHistory && YtMusicRepository.canRemoveFromHistory(m.videoId)) {
                                 { removeFromHistory(listOf(m)) }
@@ -1547,6 +1593,32 @@ fun LayaIosApp(engine: AudioEngine, onStatusBarLight: (Boolean) -> Unit = {}) {
                         )
                     }
                     playlistTarget?.let { IosPlaylistPicker(it, onDismiss = { playlistTarget = null }, notify = IosPlayerHost::showMessage) }
+                    if (showCreateLocalPlaylist) IosCreateLocalPlaylistDialog(
+                        onDismiss = { showCreateLocalPlaylist = false },
+                        onCreate = { name ->
+                            LocalPlaylists.create(name)
+                            showCreateLocalPlaylist = false
+                        },
+                    )
+                    localPlaylistTarget?.let {
+                        IosLocalPlaylistPicker(it, onDismiss = { localPlaylistTarget = null }, notify = IosPlayerHost::showMessage)
+                    }
+                    localPlaylistMenuId?.let { id ->
+                        LocalPlaylists.getPlaylist(id)?.let { playlist ->
+                            IosLocalPlaylistMenu(
+                                playlist = playlist,
+                                onDismiss = { localPlaylistMenuId = null },
+                                onRename = { name ->
+                                    LocalPlaylists.rename(playlist.id, name)
+                                    localPlaylistMenuId = null
+                                },
+                                onDelete = {
+                                    LocalPlaylists.delete(playlist.id)
+                                    localPlaylistMenuId = null
+                                },
+                            )
+                        }
+                    }
                     queuePlaylistSongs?.let { IosPlaylistPicker(it, onDismiss = { queuePlaylistSongs = null }, notify = IosPlayerHost::showMessage) }
                     infoTarget?.let { IosSongInfoDialog(it, onDismiss = { infoTarget = null }) }
                     if (sleepPicker) IosSleepTimerDialog(player, onDismiss = { sleepPicker = false })
