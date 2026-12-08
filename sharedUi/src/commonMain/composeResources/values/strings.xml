@@ -162,6 +162,9 @@
     <string name="mixes_yours">Your Mixes</string>
     <string name="mixes_none">No mixes yet. Keep listening and YouTube Music will make some for you.</string>
     <string name="radio">Radio</string>
+    <string name="radio_hear_nonstop">Hear Nonstop Music</string>
+    <string name="radio_on_air_now">On Air Now</string>
+    <string name="radio_listen_now">Listen Now</string>
     <string name="library_sign_in_description">Sign in to your Google account to see your liked songs, playlists, and YouTube Music history.</string>
     <string name="new_playlist">New playlist</string>
     <string name="on_device">On Device</string>
@@ -179,6 +182,7 @@
     <string name="saved_to_youtube_music">Saved to YouTube Music</string>
     <string name="search">Search</string>
     <string name="search_empty">Search millions of songs on YouTube Music.</string>
+    <string name="search_field_placeholder">Artists, Songs, Lyrics &amp; More</string>
     <string name="search_hint">Artists, Songs, Lyrics and More</string>
     <string name="search_library_empty">Search the songs in your Local Music folder.</string>
     <string name="search_library_hint">Songs, Artists and Albums</string>
@@ -430,6 +434,7 @@
     <string name="replay_genres_disabled_subtitle">The Replay genre chart stays hidden while this is off</string>
     <string name="replay_genres_enabled_subtitle">Asks Last.fm for an artist’s genres. Only the artist name is sent.</string>
     <string name="settings">Settings</string>
+    <string name="laya_settings">Laya Settings</string>
     <string name="settings_search_empty">No settings match “%1$s”</string>
     <string name="settings_search_hint">Search settings</string>
     <string name="show_cache_folder">Show cached songs folder</string>
@@ -977,4 +982,17 @@
     <string name="prioritize_syllable_lyrics_subtitle">Keep searching past a line-synced match for word-by-word lyrics</string>
     <string name="reset_to_default">Reset to default</string>
     <string name="import_playlist">Import playlist</string>
+    <string name="home">Home</string>
+    <string name="top_picks_for_you">Top Picks for You</string>
+    <string name="recently_played">Recently Played</string>
+    <string name="new_releases_for_you">New Releases for You</string>
+    <string name="new_title">New</string>
+    <string name="best_new_songs">Best New Songs</string>
+    <string name="nonstop_format">Nonstop %1$s</string>
+    <string name="recently_added">Recently Added</string>
+    <string name="downloaded_only">Downloaded only</string>
+    <string name="sort">Sort</string>
+    <string name="sort_default">Default order</string>
+    <string name="sort_title_az">Title (A–Z)</string>
+    <string name="sort_title_za">Title (Z–A)</string>
 </resources>

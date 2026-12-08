@@ -179,6 +179,14 @@ fun SettingsScreen(
     onSpotifyCanvasAuth: (() -> Unit)? = null,
     onAppLanguage: (() -> Unit)? = null,
     onEditSignatureApi: (() -> Unit)? = null,
+    /** The sheet's title. Android/desktop keep the default. iOS passes the merged-sheet title. */
+    sheetTitle: StringResource = Res.string.settings,
+    /**
+     * iOS only: the account section merged into this sheet, handed the current
+     * search query so it can filter itself. Null on Android/desktop, where the
+     * account stays a separate destination reached from the row below.
+     */
+    accountSection: (@Composable (String) -> Unit)? = null,
 ) {
     val host = SettingsExtras.host
     val engineOptions = host.hasEngineOptions
@@ -323,12 +331,20 @@ fun SettingsScreen(
             .padding(contentPadding),
     ) {
         Text(
-            text = page?.takeUnless { search.searching }?.let { stringResource(it.title) } ?: stringResource(Res.string.settings),
+            text = page?.takeUnless { search.searching }?.let { stringResource(it.title) } ?: stringResource(sheetTitle),
             style = MaterialTheme.typography.displayLarge,
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 14.dp),
         )
         LaunchedEffect(page) { scrollState.scrollTo(0) }
+        // iOS only: the account section merged into this sheet — the reference
+        // sheet's profile card at the top. It draws above the search field and
+        // filters itself by the query it is handed; a category page hides it,
+        // as it hides the section list. Android/desktop pass nothing and see
+        // no change.
+        if (accountSection != null && (page == null || search.searching)) {
+            accountSection(searchQuery)
+        }
         if (page == null || search.searching) SearchField(
             query = searchQuery,
             onQueryChange = { searchQuery = it },
