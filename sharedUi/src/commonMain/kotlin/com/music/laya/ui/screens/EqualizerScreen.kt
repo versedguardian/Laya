@@ -131,6 +131,8 @@ import kotlin.math.roundToInt
 fun EqualizerScreen(
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
+    /** iOS only: the large title drawn at the top of the page. Null on Android/desktop, where the page has none. */
+    title: String? = null,
 ) {
     val enabled by AppSettings.equalizerEnabled.collectAsStateWithLifecycle()
     val mode by AppSettings.equalizerMode.collectAsStateWithLifecycle()
@@ -152,7 +154,18 @@ fun EqualizerScreen(
             .verticalScroll(rememberScrollState())
             .padding(contentPadding),
     ) {
-        SettingsGroup(
+                // iOS only: the large title, as the other pushed settings pages draw
+        // one (Sources, Lyrics sources). Same metrics as theirs: 20 dp
+        // gutters, 8 dp above, 14 dp below.
+        title?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.displayLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 14.dp),
+            )
+        }
+SettingsGroup(
             footer = stringResource(Res.string.equalizer_footer),
             topSpacing = 8.dp,
         ) {

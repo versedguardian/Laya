@@ -97,6 +97,7 @@ import com.music.laya.data.lyrics.LyricsRepository
 import com.music.laya.data.lyrics.LyricsSource
 import com.music.laya.data.model.HomeShelf
 import com.music.laya.data.model.LikeStatus
+import com.music.laya.data.model.LibraryState
 import com.music.laya.data.model.MoodGenreSection
 import com.music.laya.data.model.EntityType
 import com.music.laya.data.model.SearchFilter
@@ -136,20 +137,18 @@ import com.music.laya.ui.player.PlayerSheetMotion
 import com.music.laya.ui.player.PlayerSheetShape
 import com.music.laya.ui.theme.LayaTheme
 import com.music.laya.ui.utils.guardSheetFromContentTouches
-import com.music.laya.ui.player.NowPlayingScreen
 import com.music.laya.ui.player.QueueActions
 import com.music.laya.ui.screens.DetailScreen
-import com.music.laya.ui.screens.MoodGenrePlaylistsScreen
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.runtime.key
 import com.music.laya.data.model.BrowseType
 import com.music.laya.data.model.DetailPage
 import com.music.laya.data.model.MoodGenre
+import com.music.laya.data.model.PlaybackSourceType
 import com.music.laya.data.model.withoutRepeatsOf
 import com.music.laya.data.settings.AppSettings
 import com.music.laya.data.settings.MusicVideoChoice
-import com.music.laya.ui.screens.LibraryGridPage
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import com.music.laya.ui.replay.cmp.LibraryReplayEntry
 import com.music.laya.ui.replay.cmp.ReplayScreen
@@ -167,6 +166,7 @@ import com.music.laya.data.model.isUnresolvedSpotify
 import com.music.laya.data.spotify.SPOTIFY_PAGE_PREFIX
 import com.music.laya.sharedui.resources.spotify
 import com.music.laya.sharedui.resources.downloads
+import com.music.laya.sharedui.resources.equalizer
 import com.music.laya.sharedui.resources.spotify_library_subtitle
 import com.music.laya.sharedui.resources.spotify_logo
 import androidx.compose.material.icons.rounded.Cloud
@@ -202,6 +202,8 @@ import com.music.laya.sharedui.resources.radio
 import com.music.laya.sharedui.resources.history_empty
 import com.music.laya.sharedui.resources.history_removed
 import com.music.laya.sharedui.resources.history_remove_failed
+import com.music.laya.sharedui.resources.laya_settings
+import com.music.laya.sharedui.resources.listening_history
 import com.music.laya.sharedui.resources.library_empty
 import com.music.laya.sharedui.resources.song_count_plural
 import com.music.laya.ui.screens.HistoryScreen
@@ -1087,6 +1089,33 @@ fun LayaIosApp(engine: AudioEngine, onStatusBarLight: (Boolean) -> Unit = {}) {
                                             show(target)
                                             scope.launch { if (write().isSuccess) loadLibrary() else show(!target) }
                                         }
+                                        // Library state of releases that are only a card on some page — the artist
+                                        // page's latest release — keyed by browse id. Read off the release itself,
+                                        // as Android's MainViewModel does; the card has no page of its own to carry it.
+                                        var releaseLibrary by remember { mutableStateOf<Map<String, LibraryState>>(emptyMap()) }
+                                        fun loadReleaseLibrary(browseId: String) {
+                                            if (browseId in releaseLibrary) return
+                                            scope.launch {
+                                                YtMusicRepository.releaseLibraryState(browseId).getOrNull()?.let { state ->
+                                                    releaseLibrary += (browseId to state)
+                                                }
+                                            }
+                                        }
+                                        /** Saves the release [browseId] to the library or takes it out, as [toggle] does for a page. */
+                                        fun toggleReleaseLibrary(browseId: String) {
+                                            scope.launch {
+                                                val current = releaseLibrary[browseId]
+                                                    ?: YtMusicRepository.releaseLibraryState(browseId).getOrNull()
+                                                    ?: return@launch
+                                                val target = !current.saved
+                                                releaseLibrary += (browseId to current.copy(saved = target))
+                                                if (YtMusicRepository.setSaved(current.playlistId, target).isSuccess) {
+                                                    loadLibrary()
+                                                } else {
+                                                    releaseLibrary += (browseId to current)
+                                                }
+                                            }
+                                        }
                                         if (isLibraryDetailPage(page)) {
                                             IosLibraryDetailScreen(
                                                 page = page,
@@ -1129,16 +1158,49 @@ fun LayaIosApp(engine: AudioEngine, onStatusBarLight: (Boolean) -> Unit = {}) {
                                                 onSignIn = { showLogin = true },
                                                 contentPadding = PaddingValues(top = 56.dp, bottom = barHeight),
                                             )
-                                        } else {
-                                            DetailScreen(
+                                        } else if (page.type == BrowseType.ARTIST) {
+                                            IosArtistDetailScreen(
                                                 page = page,
-                                                // Both are the account's, so a guest isn't shown the buttons.
-                                                onToggleLibrary = page.library?.takeIf { signedIn }?.let { lib ->
-                                                    { toggle(!lib.saved, { saved = it }) { YtMusicRepository.setSaved(lib.playlistId, !lib.saved) } }
+                                                currentSong = song,
+                                                isPlaying = player.isPlaying,
+                                                onSongClick = { songs, i ->
+                                                    // A Spotify page lists songs not (or never) found on YouTube Music; play the rest in order.
+                                                    val picked = songs.getOrNull(i)
+                                                    if (picked?.isUnresolvedSpotify != true) {
+                                                        val playable = songs.filterNot { it.isUnresolvedSpotify }
+                                                        player.play(playable, playable.indexOf(picked).coerceAtLeast(0))
+                                                    }
                                                 },
+                                                onSongLongPress = {
+                                                    menuSong = it
+                                                    menuFromLocalPlaylist = top.page.browseId.takeIf { id ->
+                                                        id.startsWith(LocalPlaylists.BROWSE_ID_PREFIX)
+                                                    }
+                                                },
+                                                onShuffle = { songs ->
+                                                    if (songs.isNotEmpty()) {
+                                                        AppSettings.setShuffleEnabled(true)
+                                                        player.play(songs, songs.indices.random())
+                                                    }
+                                                },
+                                                onSectionItemClick = { item ->
+                                                    item.browseId?.let { openDetail(it, item.title, item.subtitle, item.thumbnailUrl, BrowseType.ALBUM) }
+                                                },
+                                                onArtistClick = { id, name -> openDetail(id, name, artistLabel, null, BrowseType.ARTIST) },
                                                 onToggleSubscription = page.subscription?.takeIf { signedIn }?.let { sub ->
                                                     { toggle(!sub.subscribed, { subscribed = it }) { YtMusicRepository.setSubscribed(sub.channelId, !sub.subscribed) } }
                                                 },
+                                                releaseLibrary = releaseLibrary,
+                                                onLoadReleaseLibrary = ::loadReleaseLibrary,
+                                                onToggleReleaseLibrary = if (signedIn) ::toggleReleaseLibrary else null,
+                                                activeShelf = activeShelf,
+                                                onActiveShelfChange = { activeShelf = it },
+                                                onRetry = { stack = stack.dropLast(1); openDetail(page.browseId, page.title, page.subtitle, page.thumbnailUrl, page.type) },
+                                                contentPadding = noPadding,
+                                            )
+                                        } else {
+                                            IosReleaseDetailScreen(
+                                                page = page,
                                                 currentSong = song,
                                                 isPlaying = player.isPlaying,
                                                 onSongClick = { songs, i ->
@@ -1166,15 +1228,19 @@ fun LayaIosApp(engine: AudioEngine, onStatusBarLight: (Boolean) -> Unit = {}) {
                                                     item.browseId?.let { openDetail(it, item.title, item.subtitle, item.thumbnailUrl, BrowseType.ALBUM) }
                                                 },
                                                 onArtistClick = { id, name -> openDetail(id, name, artistLabel, null, BrowseType.ARTIST) },
-                                                onAddSuggested = {}, // needs sign-in
-                                                contentPadding = noPadding,
+                                                // Both are the account's, so a guest isn't shown the buttons.
+                                                onToggleLibrary = page.library?.takeIf { signedIn }?.let { lib ->
+                                                    { toggle(!lib.saved, { saved = it }) { YtMusicRepository.setSaved(lib.playlistId, !lib.saved) } }
+                                                },
                                                 activeShelf = activeShelf,
                                                 onActiveShelfChange = { activeShelf = it },
+                                                onRetry = { stack = stack.dropLast(1); openDetail(page.browseId, page.title, page.subtitle, page.thumbnailUrl, page.type) },
+                                                contentPadding = noPadding,
                                             )
                                         }
                                     }
-                                    is IosPage.Mood -> MoodGenrePlaylistsScreen(
-                                        title = top.item.title,
+                                    is IosPage.Mood -> IosAppleMusicMoodScreen(
+                                        item = top.item,
                                         state = top.shelves,
                                         listState = rememberLazyListState(),
                                         onItemClick = { item ->
@@ -1183,6 +1249,8 @@ fun LayaIosApp(engine: AudioEngine, onStatusBarLight: (Boolean) -> Unit = {}) {
                                         },
                                         onRetry = { stack = stack.dropLast(1); openMood(top.item) },
                                         contentPadding = PaddingValues(top = 56.dp, bottom = barHeight),
+                                        currentSong = song,
+                                        isPlaying = player.isPlaying,
                                     )
                                     IosPage.Replay -> ReplayScreen(
                                         state = replay,
@@ -1223,6 +1291,7 @@ fun LayaIosApp(engine: AudioEngine, onStatusBarLight: (Boolean) -> Unit = {}) {
                                         // returns to the front page, where that section lives.
                                         onSpotifyCanvasAuth = { com.music.laya.ui.screens.SettingsPages.closePage() },
                                         sheetTitle = Res.string.laya_settings,
+                                        destructiveConfirmsAsSheets = true,
                                         accountSection = { query ->
                                             IosAccountSection(
                                                 signedIn = signedIn,
@@ -1251,6 +1320,10 @@ fun LayaIosApp(engine: AudioEngine, onStatusBarLight: (Boolean) -> Unit = {}) {
                                         onSignIn = { showLogin = true },
                                         contentPadding = PaddingValues(top = 56.dp, bottom = barHeight),
                                         onEditServer = { editingPartyServer = true },
+                                        // The restyled invite sheet (patch 21): the QR join card.
+                                        inviteSheet = { code, link, onShareLink, onCopyCode ->
+                                            IosInviteSheet(code, link, onShareLink, onCopyCode)
+                                        },
                                     )
                                     IosPage.Sources -> SourcesPage(
                                         contentPadding = PaddingValues(top = 56.dp, bottom = barHeight),
@@ -1261,6 +1334,7 @@ fun LayaIosApp(engine: AudioEngine, onStatusBarLight: (Boolean) -> Unit = {}) {
                                     )
                                     IosPage.Equalizer -> EqualizerScreen(
                                         contentPadding = PaddingValues(top = 56.dp, bottom = barHeight),
+                                        title = stringResource(Res.string.equalizer),
                                     )
 
                                     is IosPage.History -> HistoryScreen(
@@ -1273,23 +1347,27 @@ fun LayaIosApp(engine: AudioEngine, onStatusBarLight: (Boolean) -> Unit = {}) {
                                         onSongSwipe = ::swipe,
                                         onRetry = { stack = stack.dropLast(1); openHistory() },
                                         contentPadding = PaddingValues(top = 56.dp, bottom = barHeight),
+                                        title = stringResource(Res.string.listening_history),
                                     )
                                     IosPage.Recognize -> com.music.laya.ui.screens.RecognitionScreen(
                                         // The microphone prompt, if one is needed, is asked by the recorder itself.
                                         onListen = { com.music.laya.data.recognition.MusicRecognizer.start() },
                                         onPlay = { s -> player.play(listOf(s), 0); nowPlayingOpen = true },
                                         contentPadding = PaddingValues(top = 56.dp, bottom = barHeight),
+                                        title = stringResource(Res.string.recognize_title),
                                         // Control Center controls arrived in iOS 18 (LayaWidgets' RecognizeControl).
                                         shortcut = com.music.laya.ui.screens.RecognitionShortcut.CONTROL_CENTER.takeIf {
                                             (platform.UIKit.UIDevice.currentDevice.systemVersion.substringBefore('.').toIntOrNull() ?: 0) >= 18
                                         },
                                     )
-                                    is IosPage.ShowAll -> LibraryGridPage(
+                                    is IosPage.ShowAll -> IosAppleMusicShowAllScreen(
                                         shelf = top.shelf,
                                         gridState = rememberLazyGridState(),
                                         onItemClick = { it.toSong()?.let { s -> player.play(listOf(s), 0) } ?: openShelfItem(it) },
                                         onItemLongPress = { it.toSong()?.let { s -> menuSong = s } },
                                         contentPadding = PaddingValues(top = 56.dp, bottom = barHeight),
+                                        currentSong = song,
+                                        isPlaying = player.isPlaying,
                                     )
                                     null -> Unit
                                 }
@@ -1618,6 +1696,8 @@ fun LayaIosApp(engine: AudioEngine, onStatusBarLight: (Boolean) -> Unit = {}) {
                             onDismiss = { menuSong = null },
                             onPlayNext = { player.playNext(m) },
                             onAddToQueue = { player.addToQueue(m) },
+                            // "Create Station": play the song and let AutoPlay carry on as the station, as the Radio tab does.
+                            onCreateStation = { player.play(listOf(m), 0) },
                             // Pushed over whatever is under the player, which closes so the page is seen.
                             onOpenAlbum = { sheetMotion.close(); openDetail(it, m.albumName ?: m.title, m.artist, m.thumbnailUrl, BrowseType.ALBUM) },
                             onOpenArtist = { sheetMotion.close(); openDetail(it, m.artist, artistLabel, null, BrowseType.ARTIST) },
@@ -1748,7 +1828,7 @@ fun LayaIosApp(engine: AudioEngine, onStatusBarLight: (Boolean) -> Unit = {}) {
                             ) {
                                 CompositionLocalProvider(LocalPlayerDock provides playerDock) {
                                     BoxWithConstraints(Modifier.fillMaxSize()) {
-                                        NowPlayingScreen(
+                                        IosAppleMusicPlayer(
                                         song = song,
                                         isPlaying = player.isPlaying,
                                         isLoading = player.isLoading,
@@ -1756,7 +1836,7 @@ fun LayaIosApp(engine: AudioEngine, onStatusBarLight: (Boolean) -> Unit = {}) {
                                         durationMs = player.durationMs,
                                         audioVersionSwitching = player.versionSwitching,
                                         onToggleVideo = toggleVersion,
-                                        qualityUpgraded = false,
+                                        qualityUpgraded = player.playingFromSource,
                                         queue = player.queue,
                                         queueIndex = player.index,
                                         hasPrevious = player.hasPrevious,
@@ -1789,7 +1869,11 @@ fun LayaIosApp(engine: AudioEngine, onStatusBarLight: (Boolean) -> Unit = {}) {
                                                 addToPlaylist = if (signedIn) ({ queuePlaylistSongs = it }) else null,
                                             )
                                         },
-                                        onOpenMenu = { menuSong = song },
+                                        onOpenHostMenu = { menuSong = song },
+                                        playingFromSource = player.playingFromSource,
+                                        onRevertToOriginal = player::revertToOriginal,
+                                        onUpgradeQuality = player::upgradeQuality,
+                                        upgradeInProgress = player.upgrading,
                                         onOpenAlbum = { id ->
                                             sheetMotion.close()
                                             openDetail(id, song.albumName.orEmpty(), song.artist, song.thumbnailUrl, BrowseType.ALBUM)
@@ -1806,7 +1890,27 @@ fun LayaIosApp(engine: AudioEngine, onStatusBarLight: (Boolean) -> Unit = {}) {
                                                     ?: IosPlayerHost.showMessage(Res.string.couldnt_find, name)
                                             }
                                         },
-                                        onOpenPlaybackSource = {},
+                                        onOpenPlaybackSource = {
+                                            when (song.playbackSourceType) {
+                                                PlaybackSourceType.BROWSE -> {
+                                                    sheetMotion.close()
+                                                    song.playbackSourceId?.let { id ->
+                                                        openDetail(
+                                                            id,
+                                                            song.playbackSource ?: song.title,
+                                                            type = if (id == song.albumId) BrowseType.ALBUM else BrowseType.PLAYLIST,
+                                                        )
+                                                    }
+                                                }
+                                                PlaybackSourceType.HOME -> { sheetMotion.close(); tab = 0; stack = emptyList() }
+                                                PlaybackSourceType.SEARCH -> { sheetMotion.close(); tab = 4; stack = emptyList() }
+                                                PlaybackSourceType.EXPLORE -> { sheetMotion.close(); tab = 1; stack = emptyList() }
+                                                PlaybackSourceType.HISTORY -> { sheetMotion.close(); openHistory() }
+                                                PlaybackSourceType.REPLAY -> { sheetMotion.close(); stack = stack + IosPage.Replay }
+                                                PlaybackSourceType.RECOGNITION -> { sheetMotion.close(); stack = stack + IosPage.Recognize }
+                                                PlaybackSourceType.QUEUE, PlaybackSourceType.SHARED_LINK -> Unit
+                                            }
+                                        },
                                         onListenTogether = {
                                             sheetMotion.close()
                                             if (stack.lastOrNull() !== IosPage.ListenTogether) stack = stack + IosPage.ListenTogether

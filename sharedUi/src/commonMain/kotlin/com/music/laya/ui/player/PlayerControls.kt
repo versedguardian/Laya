@@ -716,6 +716,12 @@ internal fun VolumeRow(
 internal fun PlayerActionRow(
     lyricsOpen: Boolean,
     queueOpen: Boolean,
+    /**
+     * The playback modes live as a pill row at the top of the queue rather
+     * than in this row's capsule, so the lyrics glyph stays visible and the
+     * capsule keeps the output and party actions while the queue is open.
+     */
+    queuePillsAtTop: Boolean = false,
     shuffleEnabled: Boolean,
     repeatMode: Int,
     autoplayEnabled: Boolean,
@@ -741,7 +747,7 @@ internal fun PlayerActionRow(
         // over to where the lyrics glyph sits. Read only while placing, so the
         // slide relays out the row and recomposes nothing.
         val toStart = animateFloatAsState(
-            targetValue = if (queueOpen) 1f else 0f,
+            targetValue = if (queueOpen && !queuePillsAtTop) 1f else 0f,
             animationSpec = tween(PILL_SLIDE_MS, easing = FastOutSlowInEasing),
             label = "playerBottomPillSlide",
         )
@@ -750,9 +756,10 @@ internal fun PlayerActionRow(
             contentAlignment = Alignment.CenterStart,
         ) {
             // Gone while the queue is up: the playback modes take its place, and
-            // the queue glyph, lit, is how you get back.
+            // the queue glyph, lit, is how you get back. Where the modes live
+            // at the top of the queue instead, the glyph stays put.
             AnimatedVisibility(
-                visible = !queueOpen,
+                visible = !queueOpen || queuePillsAtTop,
                 enter = fadeIn(tween(180, delayMillis = 120)),
                 exit = fadeOut(tween(120)),
                 modifier = Modifier.align(Alignment.CenterStart),
@@ -780,7 +787,7 @@ internal fun PlayerActionRow(
                         placeable.place((centred * (1f - toStart.value)).roundToInt(), 0)
                     }
                 },
-                targetState = queueOpen,
+                targetState = queueOpen && !queuePillsAtTop,
                 transitionSpec = {
                     (fadeIn(tween(180, delayMillis = 140)) togetherWith fadeOut(tween(140)))
                         // Unclipped: the capsule's own rounded ends are what
@@ -853,6 +860,113 @@ internal fun PlayerActionRow(
                     onClick = onToggleQueue,
                     highlighted = queueOpen,
                     haptic = if (queueOpen) Haptic.Tap else Haptic.Expand,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The queue's playback-mode pills, as a row at the top of the queue: shuffle,
+ * repeat and autoplay, in the reference's segmented presentation. Used where
+ * the modes live in the queue itself rather than in the bottom capsule — the
+ * capsule then keeps showing the output and party actions.
+ *
+ * The repeat pill shows its "1" when the mode is repeat-one, as the
+ * reference does. Haptics and labels match the bottom row's pills.
+ */
+@Composable
+internal fun QueueModePills(
+    shuffleEnabled: Boolean,
+    repeatMode: Int,
+    autoplayEnabled: Boolean,
+    onToggleShuffle: () -> Unit,
+    onCycleRepeat: () -> Unit,
+    onToggleAutoplay: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val haptics = rememberHaptics()
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        QueueModePill(
+            icon = LayaIcons.Shuffle,
+            contentDescription = stringResource(if (shuffleEnabled) Res.string.shuffle_on else Res.string.shuffle_off),
+            active = shuffleEnabled,
+            onClick = {
+                haptics.play(if (shuffleEnabled) Haptic.ToggleOff else Haptic.ToggleOn)
+                onToggleShuffle()
+            },
+            modifier = Modifier.weight(1f),
+        )
+        QueueModePill(
+            icon = LayaIcons.Repeat,
+            contentDescription = stringResource(
+                when (repeatMode) {
+                    RepeatModes.ONE -> Res.string.repeat_one
+                    RepeatModes.ALL -> Res.string.repeat_all
+                    else -> Res.string.repeat_off
+                },
+            ),
+            active = repeatMode != RepeatModes.OFF,
+            badge = if (repeatMode == RepeatModes.ONE) "1" else null,
+            onClick = {
+                haptics.play(if (repeatMode == RepeatModes.OFF) Haptic.ToggleOn else Haptic.ToggleOff)
+                onCycleRepeat()
+            },
+            modifier = Modifier.weight(1f),
+        )
+        QueueModePill(
+            icon = LayaIcons.Infinity,
+            contentDescription = stringResource(if (autoplayEnabled) Res.string.autoplay_on else Res.string.autoplay_off),
+            active = autoplayEnabled,
+            onClick = {
+                haptics.play(if (autoplayEnabled) Haptic.ToggleOff else Haptic.ToggleOn)
+                onToggleAutoplay()
+            },
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+/** One mode pill for [QueueModePills]: 44dp tall, 22dp corners, tint-filled when on. */
+@Composable
+private fun QueueModePill(
+    icon: ImageVector,
+    contentDescription: String,
+    active: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    badge: String? = null,
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .height(44.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(LocalPlayerTint.current.copy(alpha = if (active) 0.32f else 0.12f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) { onClick() }
+            .semantics { this.contentDescription = contentDescription },
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = LocalPlayerTint.current,
+                modifier = Modifier.size(24.dp),
+            )
+            if (badge != null) {
+                Text(
+                    text = badge,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = LocalPlayerTint.current,
+                    modifier = Modifier.padding(start = 2.dp),
                 )
             }
         }

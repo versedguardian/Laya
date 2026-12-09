@@ -146,6 +146,8 @@ internal object IosPlayerHost : PlayerHost {
 
     @Composable
     override fun RoutePickerOverlay(modifier: Modifier) = IosRoutePicker(modifier)
+    @Composable
+    override fun nowPlayingTrack(): Song? = IosPlayer.currentSong
     override val outputFormat = MutableStateFlow(OutputFormatUi())
     override val party = IosParty.ui
     override val castState = IosCast.ui

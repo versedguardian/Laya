@@ -351,6 +351,18 @@ internal fun InlineQueue(
     currentIndex: Int,
     autoplayEnabled: Boolean,
     /**
+     * The playback modes live as a pill row at the top of the queue instead
+     * of in the bottom capsule — the reference queue's presentation. The
+     * bottom row then keeps its output and party capsule and its lyrics
+     * glyph while the queue is open (see [PlayerActionRow]).
+     */
+    queuePillsAtTop: Boolean = false,
+    shuffleEnabled: Boolean = false,
+    repeatMode: Int = RepeatModes.OFF,
+    onToggleShuffle: () -> Unit = {},
+    onCycleRepeat: () -> Unit = {},
+    onToggleAutoplay: () -> Unit = {},
+    /**
      * Read-only: the party's running order is the host's while this is set, so
      * the queue is here to be looked at and scrolled, not worked.
      */
@@ -591,6 +603,18 @@ internal fun InlineQueue(
                     .then(if (collapsePlayerOnScroll) Modifier.nestedScroll(controlsOnScroll) else Modifier),
                 contentPadding = PaddingValues(start = PLAYER_GUTTER, end = PLAYER_GUTTER, bottom = footerHeight),
             ) {
+                if (queuePillsAtTop) {
+                    item(key = "mode-pills") {
+                        QueueModePills(
+                            shuffleEnabled = shuffleEnabled,
+                            repeatMode = repeatMode,
+                            autoplayEnabled = autoplayEnabled,
+                            onToggleShuffle = onToggleShuffle,
+                            onCycleRepeat = onCycleRepeat,
+                            onToggleAutoplay = onToggleAutoplay,
+                        )
+                    }
+                }
                 queueHeadingItem(
                     "header-history", tracks.history.isNotEmpty(), reduceAnimation,
                     hasPreviousSection = false,
@@ -647,10 +671,17 @@ internal fun InlineQueue(
                     hasPreviousSection = tracks.history.isNotEmpty() || tracks.user.isNotEmpty(),
                 ) {
                     QueueHeading(
-                        title = if (contextTitle != null) {
+                        title = if (queuePillsAtTop && contextTitle != null) {
+                            stringResource(Res.string.player_continue_playing)
+                        } else if (contextTitle != null) {
                             stringResource(Res.string.next_from, contextTitle)
                         } else {
                             stringResource(Res.string.queue)
+                        },
+                        subtitle = if (queuePillsAtTop) {
+                            contextTitle?.let { stringResource(Res.string.player_from_source, it) }
+                        } else {
+                            null
                         },
                         modifier = Modifier.padding(top = 16.dp, bottom = 6.dp),
                     ) {
@@ -826,16 +857,25 @@ private fun SwipeableQueueRow(
 private fun QueueHeading(
     title: String,
     modifier: Modifier = Modifier,
+    subtitle: String? = null,
     hasClearAction: Boolean = false,
     trailing: @Composable () -> Unit = {},
 ) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            color = Color.White.copy(alpha = 0.75f),
-            modifier = Modifier.weight(1f),
-        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                color = Color.White.copy(alpha = 0.75f),
+            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White.copy(alpha = 0.55f),
+                )
+            }
+        }
         QueueHeadingActions(hasClearAction = hasClearAction, content = trailing)
     }
 }

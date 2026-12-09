@@ -22,7 +22,6 @@ import com.music.laya.sharedui.resources.settings
 import com.music.laya.ui.components.thumbnailBorder
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistPlay
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
@@ -48,7 +47,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -73,7 +71,6 @@ import com.music.laya.sharedui.resources.something_went_wrong
 import io.ktor.client.engine.darwin.DarwinHttpRequestException
 import io.ktor.client.plugins.HttpRequestTimeoutException
 import com.music.laya.sharedui.resources.Res
-import com.music.laya.sharedui.resources.spotify
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -82,14 +79,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.foundation.layout.height
 import com.music.laya.sharedui.resources.cancel
 import com.music.laya.sharedui.resources.save
-import com.music.laya.sharedui.resources.scrobbling
 import com.music.laya.data.model.BrowseType
 import com.music.laya.data.model.DetailPage
 import com.music.laya.data.model.HomeShelf
 import com.music.laya.data.model.MoodGenre
 import com.music.laya.data.model.Song
 import com.music.laya.data.model.UiState
-import com.music.laya.ui.utils.guardSheetFromContentTouches
 import platform.UIKit.UIActivityViewController
 import platform.UIKit.UIApplication
 import com.music.laya.sharedui.resources.add_to_local_playlist
@@ -112,6 +107,25 @@ import com.music.laya.sharedui.resources.sleep_timer
 import com.music.laya.sharedui.resources.song_info
 import com.music.laya.sharedui.resources.undo_dislike
 import com.music.laya.sharedui.resources.upgrade_quality
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.NorthEast
+import androidx.compose.material.icons.rounded.Radio
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.music.laya.sharedui.resources.create_station
+import com.music.laya.sharedui.resources.go_to
 
 /** A pushed page: an album / artist / playlist, or a mood / genre's playlists. */
 internal sealed interface IosPage {
@@ -265,69 +279,168 @@ internal fun IosSongMenu(
     upgradeInProgress: Boolean = false,
     /** History page only, as Android's: take the track off the account's history. */
     onRemoveFromHistory: (() -> Unit)? = null,
+    /** The reference menu's "Create Station": play this song and let AutoPlay carry on as the station, as the Radio tab does. */
+    onCreateStation: (() -> Unit)? = null,
 ) {
     @Composable
     fun Action(icon: ImageVector, label: String, onClick: () -> Unit) = ListItem(
         headlineContent = { Text(label) },
         leadingContent = { Icon(icon, null) },
-        colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.clickable { onDismiss(); onClick() },
     )
-    val sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    // No sheet insets (the Column pads the home indicator itself). Material3 1.10 pads by the top safe area less the
-    // sheet's offset, so a tall menu reaching the status bar grew, rose, grew again up to the top, and jumped under a drag.
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        contentWindowInsets = { androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0) },
-    ) {
-        // The sheet grabs a touch landing right after a scroll ends (see guardSheetFromContentTouches): the menu jumped.
-        // Capped like Android's TintedSheet: a full-height sheet fights its own scrolling list and jumps up and down.
-        val maxHeight = with(androidx.compose.ui.platform.LocalDensity.current) {
-            androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height.toDp() * 0.85f
-        }
+    /** A destructive row, last in the menu and in red, as the native menu draws one. */
+    @Composable
+    fun DestructiveAction(icon: ImageVector, label: String, onClick: () -> Unit) = ListItem(
+        headlineContent = { Text(label, color = MaterialTheme.colorScheme.error) },
+        leadingContent = { Icon(icon, null, tint = MaterialTheme.colorScheme.error) },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier.clickable { onDismiss(); onClick() },
+    )
+    /** One top-row action: icon above a short label, as the reference menu's medium layout. */
+    @Composable
+    fun TopAction(icon: ImageVector, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) =
         Column(
-            Modifier.guardSheetFromContentTouches(sheetState, partialHeight = true).heightIn(max = maxHeight)
-                .navigationBarsPadding().verticalScroll(rememberScrollState()),
+            modifier.clickable(onClick = onClick).padding(vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            LaunchedEffect(song.videoId) { AiSongs.request(listOf(song.videoId)) }
-            ListItem(
-                // The shared title, so an AI-generated song carries its badge here as in the queue.
-                headlineContent = {
-                    ExplicitSongTitle(song, MaterialTheme.typography.bodyLarge, androidx.compose.material3.LocalContentColor.current)
-                },
-                supportingContent = { Text(song.artist, maxLines = 1) },
-                colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-            )
+            Icon(icon, null, modifier = Modifier.size(24.dp))
+            Spacer(Modifier.height(4.dp))
+            Text(label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, maxLines = 1)
+        }
+    // One level of submenu, as the reference menu's "Go to": the row stays
+    // put and the destinations open beneath it (patch 20).
+    var goToExpanded by remember { mutableStateOf(false) }
+    // A floating menu card, as the reference — not a bottom sheet. Compose
+    // Multiplatform has no UIKit UIMenu binding, so this is the native menu's
+    // anatomy drawn in Compose: a dimmed scrim, a rounded elevated card
+    // anchored top-end, icon + label rows, separators, red destructive rows.
+    // A Dialog (not a plain overlay) so the card draws above the player sheet
+    // when the menu opens from it.
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
+            Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)).clickable { onDismiss() },
+            contentAlignment = Alignment.TopEnd,
+        ) {
+            // Capped like Android's TintedSheet: a full-height menu fights its own scrolling list.
+            val maxHeight = with(androidx.compose.ui.platform.LocalDensity.current) {
+                androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height.toDp() * 0.85f
+            }
+            Column(
+                Modifier
+                    .padding(top = 96.dp, end = 12.dp)
+                    .fillMaxWidth(0.78f)
+                    .widthIn(max = 340.dp)
+                    .heightIn(max = maxHeight)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(28.dp))
+                    .verticalScroll(rememberScrollState())
+                    .padding(vertical = 8.dp),
+            ) {
+                LaunchedEffect(song.videoId) { AiSongs.request(listOf(song.videoId)) }
+                // The header: the target, so the menu's rows are read as acting
+                // on this song. Artwork beside the shared title, as the player
+                // draws it.
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (song.thumbnailUrl != null) {
+                        AsyncImage(
+                            model = song.thumbnailUrl,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)),
+                        )
+                    }
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        ExplicitSongTitle(song, MaterialTheme.typography.bodyLarge, MaterialTheme.colorScheme.onSurface)
+                        Text(song.artist, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                    }
+                }
+                // The three most-used actions, icon above label, as the
+                // reference menu's medium layout. Like and Share move up here
+                // from the list; Play Next joins them. "Add" has no Laya
+                // equivalent distinct from Like (see README) and is omitted.
+                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
+                    TopAction(Icons.AutoMirrored.Rounded.PlaylistPlay, stringResource(Res.string.play_next), Modifier.weight(1f)) { onDismiss(); onPlayNext() }
+                    if (liked != null) {
+                        TopAction(
+                            if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                            if (liked) stringResource(Res.string.remove_from_liked) else stringResource(Res.string.like),
+                            Modifier.weight(1f),
+                        ) { onDismiss(); onToggleLike() }
+                    }
+                    TopAction(Icons.Rounded.Share, stringResource(Res.string.share), Modifier.weight(1f)) {
+                        onDismiss()
+                        shareText("https://music.youtube.com/watch?v=${song.videoId}")
+                    }
+                }
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            // The reference menu's rows, in its order, each mapped to the
+            // Laya action behind it (see README). "Share Lyrics" and "Report
+            // a Concern" have no Laya equivalent and are omitted.
+            onAddToPlaylist?.let { Action(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(Res.string.add_to_playlist), it) }
+            onAddToLocalPlaylist?.let { Action(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(Res.string.add_to_local_playlist), it) }
+            onCreateStation?.let { Action(Icons.Rounded.Radio, stringResource(Res.string.create_station), it) }
+            // "Go to": one level of submenu. Artist and Album live under it
+            // rather than as top-level rows; the row hides when neither exists.
+            if (song.albumId != null || song.artistId != null) {
+                ListItem(
+                    headlineContent = { Text(stringResource(Res.string.go_to)) },
+                    leadingContent = { Icon(Icons.Rounded.NorthEast, null) },
+                    trailingContent = {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.clickable { goToExpanded = !goToExpanded },
+                )
+                if (goToExpanded) {
+                    song.albumId?.let { id -> Action(Icons.Rounded.Album, stringResource(Res.string.open_album)) { onOpenAlbum(id) } }
+                    song.artistId?.let { id -> Action(Icons.Rounded.Person, stringResource(Res.string.open_artist)) { onOpenArtist(id) } }
+                }
+            }
+            // "View Credits" is Laya's Song info: the one per-song metadata view.
+            onSongInfo?.let { Action(Icons.Rounded.Info, stringResource(Res.string.song_info), it) }
+            // "Suggest Less" is Laya's Dislike: the signal that tunes recommendations.
+            disliked?.let { Action(if (it) Icons.Rounded.ThumbDown else Icons.Rounded.ThumbDownOffAlt, if (it) stringResource(Res.string.undo_dislike) else stringResource(Res.string.dislike), onToggleDislike) }
+            HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            // Queue and offline, kept from the old menu.
+            Action(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(Res.string.add_to_queue), onAddToQueue)
+            DownloadRow(song)
+            // Player-only rows, as before: only from the player menu.
+            if (onRevertToOriginal != null || onUpgradeQuality != null || onSleepTimer != null || onCopyLog != null) {
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            }
             onRevertToOriginal?.let { Action(Icons.AutoMirrored.Rounded.Undo, stringResource(Res.string.revert_to_original), it) }
             onUpgradeQuality?.let {
                 ListItem(
                     headlineContent = { Text(stringResource(Res.string.upgrade_quality)) },
                     leadingContent = { Icon(Icons.Rounded.HighQuality, null) },
-                    colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     modifier = Modifier.clickable(enabled = !upgradeInProgress) { onDismiss(); it() },
                 )
             }
-            liked?.let { Action(if (it) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, if (it) stringResource(Res.string.remove_from_liked) else stringResource(Res.string.like), onToggleLike) }
-            disliked?.let { Action(if (it) Icons.Rounded.ThumbDown else Icons.Rounded.ThumbDownOffAlt, if (it) stringResource(Res.string.undo_dislike) else stringResource(Res.string.dislike), onToggleDislike) }
-            onAddToPlaylist?.let { Action(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(Res.string.add_to_playlist), it) }
-            onAddToLocalPlaylist?.let { Action(Icons.AutoMirrored.Rounded.PlaylistAdd, stringResource(Res.string.add_to_local_playlist), it) }
-            onRemoveFromLocalPlaylist?.let { Action(Icons.Rounded.PlaylistRemove, stringResource(Res.string.remove_from_playlist), it) }
-            onRemoveFromHistory?.let { Action(Icons.Rounded.History, stringResource(Res.string.remove_from_history), it) }
-            DownloadRow(song)
-            Action(Icons.AutoMirrored.Rounded.PlaylistPlay, stringResource(Res.string.play_next), onPlayNext)
-            Action(Icons.AutoMirrored.Rounded.QueueMusic, stringResource(Res.string.add_to_queue), onAddToQueue)
-            song.albumId?.let { id -> Action(Icons.Rounded.Album, stringResource(Res.string.open_album)) { onOpenAlbum(id) } }
-            song.artistId?.let { id -> Action(Icons.Rounded.Person, stringResource(Res.string.open_artist)) { onOpenArtist(id) } }
-            onSongInfo?.let { Action(Icons.Rounded.Info, stringResource(Res.string.song_info), it) }
             onSleepTimer?.let { Action(Icons.Rounded.Bedtime, sleepStatus?.let { s -> stringResource(Res.string.sleep_timer) + " · " + s } ?: stringResource(Res.string.sleep_timer), it) }
-            Action(Icons.Rounded.Share, stringResource(Res.string.share)) { shareText("https://music.youtube.com/watch?v=${song.videoId}") }
             onCopyLog?.let { Action(Icons.Rounded.BugReport, stringResource(Res.string.copy_log), it) }
+            // Destructive rows last, in red: the menu's own removals.
+            if (onRemoveFromLocalPlaylist != null || onRemoveFromHistory != null) {
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            }
+            onRemoveFromLocalPlaylist?.let { DestructiveAction(Icons.Rounded.PlaylistRemove, stringResource(Res.string.remove_from_playlist), it) }
+            onRemoveFromHistory?.let { DestructiveAction(Icons.Rounded.History, stringResource(Res.string.remove_from_history), it) }
+        }
         }
     }
 }
 
-/** Start, watch, cancel, retry and delete one song's download in a single row that keeps the sheet open. */
+/** Start, watch, cancel, retry and delete one song's download in a single row that keeps the menu open. */
 @Composable
 private fun DownloadRow(song: Song) {
     val id = song.videoId

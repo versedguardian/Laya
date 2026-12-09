@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import org.jetbrains.compose.resources.painterResource
@@ -135,13 +136,22 @@ fun SpotifyLibraryScreen(
                     )
                 }
             }
-            items(playlists, key = { it.id }) { item ->
+            itemsIndexed(playlists, key = { _, item -> item.id }) { index, item ->
                 SpotifyPlaylistRow(
                     title = item.name,
                     subtitle = item.owner.orEmpty(),
                     imageUrl = item.imageUrl,
                     onClick = { onOpenPlaylist(item) },
                 )
+                // The divider other plain song lists use, inset past the
+                // artwork (ROW_DIVIDER_INSET); not after the last row.
+                if (index < playlists.lastIndex) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = ROW_DIVIDER_INSET),
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                    )
+                }
             }
         }
     }

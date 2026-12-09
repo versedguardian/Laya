@@ -22,7 +22,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.PlayCircle
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -241,6 +241,7 @@ private fun SourceConfig.statusLine(health: SourceHealth?): String = when {
 }
 
 /** Add or edit one addon: the address is identified, health-checked, then saved (Android's SourceEditorAlert). */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AddonEditor(config: SourceConfig, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
@@ -286,51 +287,66 @@ private fun AddonEditor(config: SourceConfig, onDismiss: () -> Unit) {
         }
     }
 
-    AlertDialog(
+    ModalBottomSheet(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text(if (isNew) stringResource(Res.string.add_addon) else config.displayName) },
-        text = {
-            Column {
-                Text(
-                    status?.first ?: stringResource(Res.string.addon_url_description),
-                    color = when (status?.second) {
-                        false -> MaterialTheme.colorScheme.error
-                        else -> MaterialTheme.colorScheme.onSurface
-                    },
-                    modifier = Modifier.padding(bottom = 12.dp),
-                )
-                PillTextField(
-                    value = baseUrl,
-                    onValueChange = { baseUrl = it; status = null },
-                    placeholder = "https://my-addon.example.com",
-                    enabled = !busy,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                )
-                PillTextField(
-                    value = userAgent,
-                    onValueChange = { userAgent = it; status = null }, // a new agent is a new question
-                    placeholder = AddonClient.DEFAULT_USER_AGENT,
-                    enabled = !busy,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
+        containerColor = MaterialTheme.colorScheme.background,
+    ) {
+        Column(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, bottom = 24.dp)) {
+            Text(
+                text = if (isNew) stringResource(Res.string.add_addon) else config.displayName,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.padding(bottom = 14.dp),
+            )
+            Text(
+                status?.first ?: stringResource(Res.string.addon_url_description),
+                color = when (status?.second) {
+                    false -> MaterialTheme.colorScheme.error
+                    else -> MaterialTheme.colorScheme.onSurface
+                },
+                modifier = Modifier.padding(bottom = 12.dp),
+            )
+            PillTextField(
+                value = baseUrl,
+                onValueChange = { baseUrl = it; status = null },
+                placeholder = "https://my-addon.example.com",
+                enabled = !busy,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+            )
+            PillTextField(
+                value = userAgent,
+                onValueChange = { userAgent = it; status = null }, // a new agent is a new question
+                placeholder = AddonClient.DEFAULT_USER_AGENT,
+                enabled = !busy,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 TextButton(onClick = { run(thenSave = false) }, enabled = baseUrl.isNotBlank() && !busy) {
                     Text(stringResource(if (busy) Res.string.testing else Res.string.test))
                 }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { run(thenSave = true) }, enabled = baseUrl.isNotBlank() && !busy) {
-                Text(stringResource(Res.string.save))
-            }
-        },
-        dismissButton = {
-            if (isNew) {
-                TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(Res.string.cancel)) }
-            } else {
-                TextButton(onClick = { SourceRegistry.remove(config.id); onDismiss() }, enabled = !busy) {
-                    Text(stringResource(Res.string.remove_source))
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = onDismiss, enabled = !busy) {
+                    Text(stringResource(Res.string.cancel))
+                }
+                TextButton(onClick = { run(thenSave = true) }, enabled = baseUrl.isNotBlank() && !busy) {
+                    Text(stringResource(Res.string.save))
                 }
             }
-        },
-    )
+            // Red, on its own row: removing a source is the destructive act
+            // here, and it reads as one rather than as a third peer of
+            // Cancel/Save.
+            if (!isNew) {
+                TextButton(
+                    onClick = { SourceRegistry.remove(config.id); onDismiss() },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(Res.string.remove_source), color = MaterialTheme.colorScheme.error)
+                }
+            }
+        }
+    }
 }

@@ -5,11 +5,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -33,7 +41,6 @@ import com.music.laya.sharedui.resources.add_to_playlist_failed
 import com.music.laya.sharedui.resources.added_to_named_playlist
 import com.music.laya.sharedui.resources.after_this_song
 import com.music.laya.sharedui.resources.cancel
-import com.music.laya.sharedui.resources.done
 import com.music.laya.sharedui.resources.loading
 import com.music.laya.sharedui.resources.minute_count
 import com.music.laya.sharedui.resources.no_playlists
@@ -63,54 +70,63 @@ private fun PickRow(label: String, onClick: () -> Unit) = ListItem(
     modifier = Modifier.clickable(onClick = onClick),
 )
 
+/** A sheet's title, as the native sheets draw it. */
+@Composable
+private fun SheetTitle(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+    )
+}
+
 /** Sleep timer picker with Android's presets (15/30/45/60) plus "end of track" and off. */
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 internal fun IosSleepTimerDialog(player: IosPlayer, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.sleep_timer)) },
-        text = {
-            Column {
-                listOf(15, 30, 45, 60).forEach { m ->
-                    PickRow(pluralStringResource(Res.plurals.minute_count, m, m) + if (player.sleepMinutes == m) "  ✓" else "") { player.startSleep(m); onDismiss() }
-                }
-                PickRow(stringResource(Res.string.after_this_song) + if (player.sleepAfterTrack) "  ✓" else "") { player.startSleepAfterTrack(); onDismiss() }
-                if (player.sleepMinutes != null || player.sleepAfterTrack) PickRow(stringResource(Res.string.turn_off_timer)) { player.cancelSleep(); onDismiss() }
+    // A native sheet, not an alert: grabber, drag to dismiss, rows. The old
+    // Done button goes — the sheet's own dismiss is the way out.
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp)) {
+            SheetTitle(stringResource(Res.string.sleep_timer))
+            listOf(15, 30, 45, 60).forEach { m ->
+                PickRow(pluralStringResource(Res.plurals.minute_count, m, m) + if (player.sleepMinutes == m) "  ✓" else "") { player.startSleep(m); onDismiss() }
             }
-        },
-        confirmButton = { TextButton(onDismiss) { Text(stringResource(Res.string.done)) } },
-    )
+            PickRow(stringResource(Res.string.after_this_song) + if (player.sleepAfterTrack) "  ✓" else "") { player.startSleepAfterTrack(); onDismiss() }
+            if (player.sleepMinutes != null || player.sleepAfterTrack) PickRow(stringResource(Res.string.turn_off_timer)) { player.cancelSleep(); onDismiss() }
+            Spacer(Modifier.height(12.dp))
+        }
+    }
 }
 
 /** Same lookup as Android's SongInfoDialog (SongInfoRepository), same five rows. */
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 internal fun IosSongInfoDialog(song: Song, onDismiss: () -> Unit) {
     val info by produceState<SongInfo?>(null, song) { value = SongInfoRepository.load(song) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.song_info)) },
-        text = {
-            Column {
-                Text(song.title)
-                Text(song.artist)
-                if (info == null) Text(stringResource(Res.string.loading))
-                else listOf(
-                    stringResource(Res.string.song_info_album) to (info?.album ?: song.albumName),
-                    stringResource(Res.string.song_info_release_date) to (info?.releaseDate ?: info?.releaseYear),
-                    stringResource(Res.string.song_info_views) to info?.views?.let(::compactCount),
-                    stringResource(Res.string.song_info_likes) to info?.likes,
-                    stringResource(Res.string.song_info_comments) to info?.comments,
-                ).forEach { (k, v) ->
-                    ListItem(
-                        headlineContent = { Text(k) },
-                        trailingContent = { Text(v ?: "—") },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    )
-                }
+    // A native sheet, not an alert: the same five rows, under a title.
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp)) {
+            SheetTitle(stringResource(Res.string.song_info))
+            Text(song.title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 16.dp))
+            Text(song.artist, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp))
+            if (info == null) Text(stringResource(Res.string.loading), modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+            else listOf(
+                stringResource(Res.string.song_info_album) to (info?.album ?: song.albumName),
+                stringResource(Res.string.song_info_release_date) to (info?.releaseDate ?: info?.releaseYear),
+                stringResource(Res.string.song_info_views) to info?.views?.let(::compactCount),
+                stringResource(Res.string.song_info_likes) to info?.likes,
+                stringResource(Res.string.song_info_comments) to info?.comments,
+            ).forEach { (k, v) ->
+                ListItem(
+                    headlineContent = { Text(k) },
+                    trailingContent = { Text(v ?: "—") },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                )
             }
-        },
-        confirmButton = { TextButton(onDismiss) { Text(stringResource(Res.string.done)) } },
-    )
+            Spacer(Modifier.height(12.dp))
+        }
+    }
 }
 
 /** Lists the account's playlists (the call Android's picker makes) and adds [song] to the tapped one. */
@@ -120,16 +136,18 @@ internal fun IosPlaylistPicker(song: Song, onDismiss: () -> Unit, notify: (Strin
 
 /** The same picker for many tracks — the queue's selection. */
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 internal fun IosPlaylistPicker(songs: List<Song>, onDismiss: () -> Unit, notify: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     val playlists by produceState<List<UserPlaylist>?>(null) { value = YtMusicRepository.userPlaylists().getOrDefault(emptyList()) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.add_to_playlist)) },
-        text = {
+    // A native sheet, not an alert: grabber, drag to dismiss, rows. Cancel
+    // stays, as the sheet's explicit way out besides the drag.
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp)) {
+            SheetTitle(stringResource(Res.string.add_to_playlist))
             Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
                 val list = playlists
-                if (list == null) Text(stringResource(Res.string.loading)) else if (list.isEmpty()) Text(stringResource(Res.string.no_playlists))
+                if (list == null) Text(stringResource(Res.string.loading), modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) else if (list.isEmpty()) Text(stringResource(Res.string.no_playlists), modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 list?.forEach { p ->
                     PickRow(p.title) {
                         onDismiss()
@@ -141,8 +159,8 @@ internal fun IosPlaylistPicker(songs: List<Song>, onDismiss: () -> Unit, notify:
                     }
                 }
             }
-        },
-        confirmButton = {},
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.cancel)) } },
-    )
+            TextButton(onDismiss, Modifier.fillMaxWidth()) { Text(stringResource(Res.string.cancel)) }
+            Spacer(Modifier.height(4.dp))
+        }
+    }
 }

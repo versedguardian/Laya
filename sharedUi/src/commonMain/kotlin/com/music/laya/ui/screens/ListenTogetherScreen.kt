@@ -137,6 +137,11 @@ fun ListenTogetherScreen(
      * @see PartyServerEditor for why it cannot live on this screen.
      */
     onEditServer: () -> Unit,
+    /**
+     * iOS only: the restyled invite sheet (QR join card). Null on
+     * Android/desktop, where [InviteSheet] draws instead.
+     */
+    inviteSheet: (@Composable (String, String, () -> Unit, () -> Unit) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
@@ -440,15 +445,26 @@ fun ListenTogetherScreen(
                     },
                 )
 
-                PartySheet.Invite -> InviteSheet(
-                    code = state.code.orEmpty(),
-                    link = inviteLinkFor(state.code.orEmpty()),
-                    onShareLink = {
+                PartySheet.Invite -> {
+                    val code = state.code.orEmpty()
+                    val link = inviteLinkFor(code)
+                    val onShareLink: () -> Unit = {
                         sheet = null
                         shareInvite()
-                    },
-                    onCopyCode = { copyCode(state.code) },
-                )
+                    }
+                    val onCopyCode: () -> Unit = { copyCode(state.code) }
+                    // iOS draws its own invite sheet; Android/desktop keep InviteSheet.
+                    if (inviteSheet != null) {
+                        inviteSheet(code, link, onShareLink, onCopyCode)
+                    } else {
+                        InviteSheet(
+                            code = code,
+                            link = link,
+                            onShareLink = onShareLink,
+                            onCopyCode = onCopyCode,
+                        )
+                    }
+                }
             }
         }
     }

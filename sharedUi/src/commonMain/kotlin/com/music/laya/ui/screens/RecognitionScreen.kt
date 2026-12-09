@@ -33,7 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -91,6 +91,7 @@ enum class RecognitionShortcut {
  * first, a foreground service on Android); [onPlay] plays a matched song.
  * [shortcut]: a card invites adding recognition there, until added or closed.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RecognitionScreen(
     onListen: () -> Unit,
@@ -99,23 +100,44 @@ fun RecognitionScreen(
     modifier: Modifier = Modifier,
     shortcut: RecognitionShortcut? = null,
     onAddShortcut: () -> Unit = {},
+    /** iOS only: the large title drawn as the first list item. Null on Android/desktop, where the page has none. */
+    title: String? = null,
 ) {
     val state by MusicRecognizer.state.collectAsStateWithLifecycle()
     val history by RecognitionHistory.entries.collectAsStateWithLifecycle()
     val hintDismissed by RecognitionShortcutHint.dismissed.collectAsStateWithLifecycle()
     var showSteps by remember { mutableStateOf(false) }
     if (showSteps) {
-        AlertDialog(
+        ModalBottomSheet(
             onDismissRequest = { showSteps = false },
-            title = { Text(stringResource(Res.string.recognize_shortcut_cc)) },
-            text = { Text(stringResource(Res.string.recognize_shortcut_steps)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    showSteps = false
-                    RecognitionShortcutHint.dismiss()
-                }) { Text(stringResource(Res.string.recognize_shortcut_ok)) }
-            },
-        )
+            containerColor = MaterialTheme.colorScheme.background,
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, bottom = 24.dp),
+            ) {
+                Text(
+                    text = stringResource(Res.string.recognize_shortcut_cc),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+                Text(
+                    text = stringResource(Res.string.recognize_shortcut_steps),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(bottom = 16.dp),
+                )
+                Button(
+                    onClick = {
+                        showSteps = false
+                        RecognitionShortcutHint.dismiss()
+                    },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                ) {
+                    Text(stringResource(Res.string.recognize_shortcut_ok))
+                }
+            }
+        }
     }
     // A finished result is for this visit; the next one starts clean.
     DisposableEffect(Unit) { onDispose { MusicRecognizer.dismiss() } }
@@ -135,6 +157,18 @@ fun RecognitionScreen(
     }
 
     LazyColumn(modifier = modifier.fillMaxSize(), contentPadding = contentPadding) {
+        // iOS only: the large title, as the other pushed pages draw one.
+        // Same metrics as the Sources page's title.
+        if (title != null) {
+            item(key = "recognize:title") {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.displayLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 14.dp),
+                )
+            }
+        }
         item(key = "listen") {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,

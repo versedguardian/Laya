@@ -56,6 +56,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
+import com.music.laya.ui.components.ExplicitSongTitle
 import com.music.laya.sharedui.resources.*
 import com.music.laya.ui.haptics.Haptic
 import com.music.laya.ui.haptics.rememberHaptics
@@ -103,6 +108,11 @@ internal fun AudioOutputSheet(
         onDismiss = onDismiss,
         modifier = modifier,
     ) {
+        // The track this picker is about, as in the reference: artwork, title,
+        // artist, above the outputs. iOS only — the host returns null elsewhere
+        // and the card does not draw.
+        NowPlayingTrackCard()
+        Spacer(Modifier.height(10.dp))
         // Flat, with the playing one marked, rather than folded behind a
         // chevron. There are two outputs on a phone most of the time; one
         // of them is the answer and the other is the only alternative, so a
@@ -150,7 +160,7 @@ internal fun AudioOutputSheet(
 /** iOS: the row that stands for every idle Bluetooth / AirPlay output. The platform's real route picker sits invisibly over it, so the tap goes straight to the system control. */
 @Composable
 private fun RoutePickerRow() {
-    Box(Modifier.fillMaxWidth().clip(ROW_SHAPE).background(Color.White.copy(alpha = 0.05f))) {
+    Box(Modifier.fillMaxWidth().clip(outputRowShape()).background(Color.White.copy(alpha = 0.05f))) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -346,7 +356,7 @@ private fun CastRow(cast: CastUi, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(ROW_SHAPE)
+            .clip(outputRowShape())
             .background(Color.White.copy(alpha = if (casting) 0.10f else 0.05f))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -419,7 +429,7 @@ private fun WatchRow(watch: WatchOutputUi, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(ROW_SHAPE)
+            .clip(outputRowShape())
             .background(Color.White.copy(alpha = if (active) 0.10f else 0.05f))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -489,11 +499,20 @@ private fun OutputRow(
 ) {
     val haptics = rememberHaptics()
     val active = device.isActive
+    // The phone's own speaker reads "iPhone Speaker" on iOS, as in the
+    // reference picker; elsewhere the shared label stands.
+    val label = if (PlayerPlatform.host.hasRoutePicker && device.kind == AudioOutputKind.PHONE && device.name.isBlank()) {
+        stringResource(Res.string.ios_speaker_name)
+    } else {
+        outputLabel(device, accountName)
+    }
+    // The playing row reads lighter on iOS, as in the reference picker.
+    val activeAlpha = if (PlayerPlatform.host.hasRoutePicker) 0.16f else 0.10f
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(ROW_SHAPE)
-            .background(Color.White.copy(alpha = if (active) 0.10f else 0.05f))
+            .clip(outputRowShape())
+            .background(Color.White.copy(alpha = if (active) activeAlpha else 0.05f))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -522,7 +541,7 @@ private fun OutputRow(
         Spacer(Modifier.width(13.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                text = outputLabel(device, accountName),
+                text = label,
                 style = MaterialTheme.typography.bodyLarge.copy(
                     fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                 ),
@@ -612,6 +631,58 @@ private fun VolumeRow(routeKey: Any) {
             activeHeight = 10.dp,
             modifier = Modifier.weight(1f),
         )
+    }
+}
+
+/**
+ * The output rows are capsules on iOS, as in the reference picker; the
+ * shared 16 dp rect everywhere else.
+ */
+private fun outputRowShape(): RoundedCornerShape =
+    if (PlayerPlatform.host.hasRoutePicker) RoundedCornerShape(percent = 50) else ROW_SHAPE
+
+/**
+ * The track the picker is about: artwork, title, artist. iOS only — the
+ * host returns null on Android/desktop and the card does not draw. The
+ * artwork resolves through the host, as the player does, so covers that
+ * live inside a remote file still show.
+ */
+@Composable
+private fun NowPlayingTrackCard() {
+    val track = PlayerPlatform.host.nowPlayingTrack() ?: return
+    val artwork = PlayerPlatform.host.rememberRemoteArtworkUrl(track)
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (artwork != null) {
+            AsyncImage(
+                model = artwork,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(56.dp).clip(RoundedCornerShape(10.dp)),
+            )
+        } else {
+            Box(
+                modifier = Modifier.size(56.dp).clip(RoundedCornerShape(10.dp))
+                    .background(Color.White.copy(alpha = 0.08f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Rounded.MusicNote, null, tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(24.dp))
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            ExplicitSongTitle(track, MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold), Color.White)
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = track.artist,
+                style = MaterialTheme.typography.bodyMedium,
+                color = Color.White.copy(alpha = 0.55f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 

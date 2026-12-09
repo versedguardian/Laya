@@ -995,4 +995,14 @@
     <string name="sort_default">Default order</string>
     <string name="sort_title_az">Title (A–Z)</string>
     <string name="sort_title_za">Title (Z–A)</string>
+    <string name="player_go_to_artist">Go to Artist</string>
+    <string name="player_go_to_album">Go to Album</string>
+    <string name="player_go_to_playlist">Go to Playlist</string>
+    <string name="player_continue_playing">Continue Playing</string>
+    <string name="player_from_source">From %1$s</string>
+    <string name="player_more_actions">More Actions</string>
+    <string name="show_all_empty">Nothing here yet</string>
+    <string name="create_station">Create Station</string>
+    <string name="go_to">Go to</string>
+    <string name="listen_together_scan_qr_join">Scan the QR code to join automatically</string>
 </resources>

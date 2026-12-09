@@ -118,6 +118,14 @@ interface PlayerHost {
     @Composable
     fun RoutePickerOverlay(modifier: Modifier) {}
 
+    /**
+     * The song the player is on, for sheets that name it — the output
+     * picker's track card. Null where the platform does not expose it
+     * (Android/desktop): the card simply does not draw.
+     */
+    @Composable
+    fun nowPlayingTrack(): Song? = null
+
     /** The negotiated output format, as the pipeline row and the hi-res shine read it. */
     val outputFormat: StateFlow<OutputFormatUi>
 

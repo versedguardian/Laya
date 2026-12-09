@@ -187,6 +187,12 @@ fun SettingsScreen(
      * account stays a separate destination reached from the row below.
      */
     accountSection: (@Composable (String) -> Unit)? = null,
+    /**
+     * iOS only: destructive confirmations (clearing caches) present as
+     * action sheets rather than dialogs. False on Android/desktop, where
+     * the dialogs stay.
+     */
+    destructiveConfirmsAsSheets: Boolean = false,
 ) {
     val host = SettingsExtras.host
     val engineOptions = host.hasEngineOptions
@@ -1898,45 +1904,71 @@ fun SettingsScreen(
 
     // Everything in the Cached songs folder goes with it, so say so first.
     if (confirmClearSongCache) {
-        AlertDialog(
-            onDismissRequest = { confirmClearSongCache = false },
-            title = { Text(stringResource(Res.string.clear_song_cache_title)) },
-            text = { Text(stringResource(Res.string.clear_song_cache_warning)) },
-            confirmButton = {
-                TextButton(onClick = {
+        if (destructiveConfirmsAsSheets) {
+            DestructiveConfirmSheet(
+                title = stringResource(Res.string.clear_song_cache_title),
+                message = stringResource(Res.string.clear_song_cache_warning),
+                confirmLabel = stringResource(Res.string.clear),
+                onConfirm = {
                     confirmClearSongCache = false
                     host.clearSongCache()
-                }) {
-                    Text(stringResource(Res.string.clear))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmClearSongCache = false }) {
-                    Text(stringResource(Res.string.cancel))
-                }
-            },
-        )
+                },
+                onDismiss = { confirmClearSongCache = false },
+            )
+        } else {
+            AlertDialog(
+                onDismissRequest = { confirmClearSongCache = false },
+                title = { Text(stringResource(Res.string.clear_song_cache_title)) },
+                text = { Text(stringResource(Res.string.clear_song_cache_warning)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        confirmClearSongCache = false
+                        host.clearSongCache()
+                    }) {
+                        Text(stringResource(Res.string.clear))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmClearSongCache = false }) {
+                        Text(stringResource(Res.string.cancel))
+                    }
+                },
+            )
+        }
     }
 
     if (confirmClearAllCache) {
-        AlertDialog(
-            onDismissRequest = { confirmClearAllCache = false },
-            title = { Text(stringResource(Res.string.clear_all_cache_title)) },
-            text = { Text(stringResource(Res.string.clear_all_cache_warning)) },
-            confirmButton = {
-                TextButton(onClick = {
+        if (destructiveConfirmsAsSheets) {
+            DestructiveConfirmSheet(
+                title = stringResource(Res.string.clear_all_cache_title),
+                message = stringResource(Res.string.clear_all_cache_warning),
+                confirmLabel = stringResource(Res.string.clear),
+                onConfirm = {
                     confirmClearAllCache = false
                     host.clearAllCache()
-                }) {
-                    Text(stringResource(Res.string.clear))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmClearAllCache = false }) {
-                    Text(stringResource(Res.string.cancel))
-                }
-            },
-        )
+                },
+                onDismiss = { confirmClearAllCache = false },
+            )
+        } else {
+            AlertDialog(
+                onDismissRequest = { confirmClearAllCache = false },
+                title = { Text(stringResource(Res.string.clear_all_cache_title)) },
+                text = { Text(stringResource(Res.string.clear_all_cache_warning)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        confirmClearAllCache = false
+                        host.clearAllCache()
+                    }) {
+                        Text(stringResource(Res.string.clear))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmClearAllCache = false }) {
+                        Text(stringResource(Res.string.cancel))
+                    }
+                },
+            )
+        }
     }
 
     // Asked before the picker opens rather than after a file is chosen: the
@@ -2009,6 +2041,54 @@ fun SettingsScreen(
                 }
             },
         )
+    }
+}
+
+/**
+ * A destructive confirmation as an action sheet: title, message, the
+ * destructive action in red, Cancel below it, drag-to-dismiss. The iOS
+ * shape for a confirmation that destroys data; Android/desktop keep the
+ * dialog (see [SettingsScreen.destructiveConfirmsAsSheets]).
+ */
+@Composable
+private fun DestructiveConfirmSheet(
+    title: String,
+    message: String,
+    confirmLabel: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.background,
+    ) {
+        Column(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, bottom = 24.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 16.dp),
+            )
+            TextButton(onClick = onConfirm, modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = confirmLabel,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
+            TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = stringResource(Res.string.cancel),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+            }
+        }
     }
 }
 
