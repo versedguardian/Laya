@@ -52,7 +52,6 @@ import com.music.laya.sharedui.resources.radio_listen_now
 import com.music.laya.sharedui.resources.radio_on_air_now
 import com.music.laya.sharedui.resources.retry
 import com.music.laya.ui.components.MessageState
-import com.music.laya.ui.components.PAGE_GUTTER
 import com.music.laya.ui.components.PullToRefresh
 import com.music.laya.ui.components.ShelfRow
 import com.music.laya.ui.components.SignInBanner
@@ -137,8 +136,8 @@ internal fun IosAppleMusicRadio(
                         // Explore's exact spacing, so the heading stays put when
                         // switching between the tabs that carry one.
                         modifier = Modifier.padding(
-                            start = PAGE_GUTTER,
-                            end = PAGE_GUTTER,
+                            start = RADIO_GUTTER,
+                            end = RADIO_GUTTER,
                             top = 8.dp,
                             bottom = 14.dp,
                         ),
@@ -239,12 +238,12 @@ internal fun IosAppleMusicRadio(
 private fun RadioSectionHeader(title: String) {
     Text(
         text = title,
-        style = MaterialTheme.typography.headlineMedium,
+        style = MaterialTheme.typography.titleLarge,
         color = MaterialTheme.colorScheme.onBackground,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
         modifier = Modifier
-            .padding(horizontal = PAGE_GUTTER, vertical = 10.dp)
+            .padding(horizontal = RADIO_GUTTER, vertical = 10.dp)
             .fillMaxWidth(),
     )
 }
@@ -268,17 +267,23 @@ private fun RadioHeroRow(
 ) {
     Column(Modifier.padding(bottom = SECTION_SPACING)) {
         RadioSectionHeader(title)
-        ShelfRow(
-            contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            items(items, key = { it.browseId ?: it.title }) { item ->
-                RadioHeroCard(
-                    item = item,
-                    onClick = { onItemClick(item) },
-                    onLongPress = onItemLongPress?.let { { it(item) } },
-                    modifier = Modifier.width(HERO_CARD_WIDTH),
-                )
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            // The card width is a fraction of the space, so the row shows
+            // two cards and a third peeking at every width, as the
+            // reference page does.
+            val cardWidth = maxWidth * RADIO_HERO_CARD_FRACTION
+            ShelfRow(
+                contentPadding = PaddingValues(horizontal = RADIO_GUTTER),
+                horizontalArrangement = Arrangement.spacedBy(HERO_SPACING),
+            ) {
+                items(items, key = { it.browseId ?: it.title }) { item ->
+                    RadioHeroCard(
+                        item = item,
+                        onClick = { onItemClick(item) },
+                        onLongPress = onItemLongPress?.let { { it(item) } },
+                        modifier = Modifier.width(cardWidth),
+                    )
+                }
             }
         }
     }
@@ -317,7 +322,7 @@ private fun RadioHeroCard(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 8.dp),
+                .padding(top = 6.dp),
         )
         Text(
             text = stringResource(Res.string.radio_listen_now),
@@ -348,7 +353,7 @@ private fun RadioStationGrid(
     BoxWithConstraints(
         Modifier
             .fillMaxWidth()
-            .padding(horizontal = PAGE_GUTTER)
+            .padding(horizontal = RADIO_GUTTER)
             .padding(bottom = SECTION_SPACING),
     ) {
         val columns = if (maxWidth >= WIDE_GRID_WIDTH) 6 else 3
@@ -453,8 +458,24 @@ private fun RadioStationTile(
 }
 
 /**
- * "On Air Now": the featured station as one large card, full width, with its
- * name and description underneath — the reference page's featured slot.
+ * "On Air Now": the featured station as one large station tile, full
+ * width — its artwork blurred down to colour alone, the app mark in the
+ * middle — with its name and description underneath: the reference
+ * page's featured slot, which is a branded identity card (a large glyph
+ * with the station lockup), never a photograph.
+ *
+ * A tile, not a photo card, because the service's mix artwork is a bare
+ * gradient with a baked-in wordmark: shown raw at full width, that
+ * wordmark renders at display size and the card reads as an empty slab.
+ * The code cannot tell that gradient apart from real cover art — both
+ * arrive as a non-null thumbnail URL — so the card does not branch on
+ * the artwork at all. It uses the station tile's own recipe, exactly as
+ * the shared screen treats every station: the blur takes the baked-in
+ * wordmark out of legibility, the mark gives the card its identity at
+ * the reference glyph's scale, and with no artwork the same box renders
+ * the semantic surface, the veil, and the mark. The proportions do not
+ * change: full width at [ON_AIR_ASPECT], so a station with real
+ * photographic artwork still fills the same slot, as its own colour wash.
  *
  * The heading names the slot; no live badge is drawn, because the data
  * carries no on-air state — the featured item is the first station (or the
@@ -477,27 +498,64 @@ private fun RadioOnAirNow(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = PAGE_GUTTER)
+                .padding(horizontal = RADIO_GUTTER)
                 .longPressMenuClickable(
                     onClick = { onItemClick(item) },
                     onLongClick = onItemLongPress?.let { { it(item) } },
                 )
                 .contextClick(onItemLongPress?.let { { it(item) } }),
         ) {
-            AsyncImage(
-                model = item.thumbnailUrl.artworkAt(HEADER_ART_PX),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
+            // A station tile at featured size, not a photo card: the
+            // artwork blurred to a wash, the mark in the middle — the
+            // reference slot's own anatomy. The raw artwork stays out of
+            // the card, so a gradient wordmark can never render at
+            // display size here.
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(ON_AIR_ASPECT)
                     .clip(shape)
                     .thumbnailBorder(shape)
                     .background(MaterialTheme.colorScheme.surfaceVariant),
-            )
+            ) {
+                AsyncImage(
+                    model = item.thumbnailUrl.artworkAt(TILE_BLUR_ART_PX),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = TILE_BLUR_OVERSCAN
+                            scaleY = TILE_BLUR_OVERSCAN
+                        }
+                        .blur(TILE_BLUR_RADIUS),
+                )
+                // A light veil, so a pale wash still carries the white mark.
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = TILE_VEIL_ALPHA)),
+                )
+                // The mark, centred in the whole card: the reference
+                // slot's glyph is 121 pt tall on a 372 pt card, and the
+                // tile's fraction lands the mark at the same scale here.
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(Res.drawable.ic_logo),
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier
+                            .fillMaxWidth(TILE_LOGO_FRACTION)
+                            .aspectRatio(LOGO_ASPECT),
+                    )
+                }
+            }
             Text(
                 text = item.title,
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -519,11 +577,19 @@ private fun RadioOnAirNow(
     }
 }
 
+/**
+ * The page's side margin, as measured on the reference page: 20 pt on a
+ * 440 pt page, where the shared `PAGE_GUTTER` is 16 dp. Radio-local on
+ * purpose — the other tabs keep the shared gutter, and their references
+ * are their own groups' to measure.
+ */
+private val RADIO_GUTTER = 20.dp
+
 /** Space below each section, matching the shared screen's sections. */
 private val SECTION_SPACING = 26.dp
 
 private val TILE_SPACING = 12.dp
-private val TILE_CORNER = 12.dp
+private val TILE_CORNER = 22.dp
 private val WIDE_GRID_WIDTH = 600.dp
 
 /** Small enough that stretching it to a tile leaves only colour. */
@@ -540,12 +606,19 @@ private const val TILE_LOGO_FRACTION = 0.26f
 /** ic_logo's viewport, 219.55 x 281.52 — see HomeTitle. */
 private const val LOGO_ASPECT = 219.55f / 281.52f
 
-/** One fixed width on every screen; about one and a half Home cards. */
-private val HERO_CARD_WIDTH = 240.dp
-private val HERO_CORNER = 14.dp
+/**
+ * The reference cards are 180 pt wide on a 440 pt page — about
+ * two-fifths of the width, with a third card peeking — so the width is
+ * a fraction of the space, not a fixed size.
+ */
+private const val RADIO_HERO_CARD_FRACTION = 0.41f
 
-/** Landscape hero card, about the reference page's hero proportions. */
-private const val HERO_ASPECT = 1.6f
+/** The gap between hero cards, as measured on the reference page. */
+private val HERO_SPACING = 12.dp
+private val HERO_CORNER = 6.dp
+
+/** Landscape hero card, 16:9 as measured on the reference page. */
+private const val HERO_ASPECT = 16f / 9f
 
 private val FEATURE_CORNER = 14.dp
 

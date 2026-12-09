@@ -35,19 +35,22 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
@@ -68,9 +71,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.music.laya.data.model.ROW_ART_PX
@@ -81,19 +87,13 @@ import com.music.laya.data.settings.MusicVideoChoice
 import com.music.laya.sharedui.resources.Res
 import com.music.laya.sharedui.resources.pause
 import com.music.laya.sharedui.resources.play
-import com.music.laya.ui.components.BAR_GUTTER
 import com.music.laya.ui.components.BottomTab
 import com.music.laya.ui.components.ExplicitSongTitle
 import com.music.laya.ui.components.MiniPlayerNextGlyph
 import com.music.laya.ui.components.MiniPlayerPull
-import com.music.laya.ui.components.PILL_INSET
-import com.music.laya.ui.components.TAB_ICON_LABEL_GAP
-import com.music.laya.ui.components.TAB_VERTICAL_PADDING
-import com.music.laya.ui.components.floatingBarInsets
 import com.music.laya.ui.components.floatingtabbar.FloatingTabBarScrollConnection
-import com.music.laya.ui.components.glassBarTint
 import com.music.laya.ui.components.glassContentColor
-import com.music.laya.ui.components.liquidGlass
+import com.music.laya.ui.components.optimizedHazeEffect
 import com.music.laya.ui.components.miniPlayerGestures
 import com.music.laya.ui.components.playerDockArt
 import com.music.laya.ui.haptics.Haptic
@@ -102,7 +102,11 @@ import com.music.laya.ui.player.LocalMiniAutoMixArtwork
 import com.music.laya.ui.player.PlayerDock
 import com.music.laya.ui.player.PlayerPlatform
 import com.music.laya.ui.player.rememberRemoteArtworkUrl
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.HazeStyle
+import dev.chrisbanes.haze.HazeTint
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.maxOf
 
 /**
  * The platform blue for the selected tab's icon and label, in both
@@ -141,11 +145,147 @@ private const val SELECTED_PILL_ALPHA_DARK = 0.55f
 /** Gap between the mini player pill and the tab bar pill. */
 private val CHROME_PILL_GAP = 8.dp
 
-/** Tab glyph size, as the old bar's. */
-private val TAB_ICON_SIZE = 25.dp
+/**
+ * How far the pills stand off the left and right screen edges. The
+ * reference pills sit 20 pt in; the shared bar gutter is 16 dp, so the
+ * chrome keeps its own margin rather than moving the shared constant.
+ */
+private val CHROME_SIDE_MARGIN = 20.dp
 
-/** Horizontal padding inside a selected tab's capsule. */
-private val TAB_PILL_SIDE_PADDING = 12.dp
+/**
+ * How far the tab bar dips into the navigation-bar safe area. The reference
+ * pill's bottom edge is 21 pt above the screen bottom on a device whose
+ * navigation-bar inset is 34 pt, so the margin is that inset less this
+ * overhang (patch 42), floored by [CHROME_BOTTOM_MIN].
+ */
+private val CHROME_BOTTOM_OVERHANG = 13.dp
+
+/** The smallest bottom margin the chrome ever takes, for devices with no home-indicator inset. */
+private val CHROME_BOTTOM_MIN = 8.dp
+
+/** Tab glyph size. The reference Home glyph's ink is 23 by 24 pt. */
+private val TAB_ICON_SIZE = 24.dp
+
+/**
+ * The selected tab's capsule, fixed rather than content-hugging. The
+ * reference capsule is the same size on every tab, about 84 by 54 pt, and
+ * wider than the cell it sits in.
+ */
+private val CHROME_CAPSULE_WIDTH = 84.dp
+private val CHROME_CAPSULE_HEIGHT = 54.dp
+
+/** Horizontal padding inside the tab bar pill, from its edge to the first cell. */
+private val CHROME_TAB_ROW_SIDE = 9.dp
+
+/** Vertical padding inside the tab bar pill; 4 + 54 + 4 is the 62 pt pill. */
+private val CHROME_TAB_ROW_VERTICAL = 4.dp
+
+/** Gap between a tab's glyph and its label. The reference layout gap is about 4 pt. */
+private val CHROME_TAB_ICON_LABEL_GAP = 4.dp
+
+/** Tab label size and leading. The reference label's cap height is about 7 pt, a 10 pt label. */
+private val CHROME_TAB_LABEL_SIZE = 10.sp
+private val CHROME_TAB_LABEL_LINE_HEIGHT = 12.sp
+
+/** Padding around the selected tab's capsule in the minimised row. */
+private val CHROME_MINIMISED_CAPSULE_PADDING = 4.dp
+
+/**
+ * Mini player row insets. The reference artwork sits about 17 pt in from
+ * the pill's left edge and the next glyph about 18 pt from its right edge,
+ * which the 40 dp transport slots and the 4 dp gap between them place at a
+ * 16 pt start and a 10 pt end padding. Vertical: 30 dp of artwork plus
+ * 9 dp above and below is the 48 pt pill.
+ */
+private val CHROME_MINI_START_PADDING = 16.dp
+private val CHROME_MINI_END_PADDING = 10.dp
+private val CHROME_MINI_VERTICAL_PADDING = 9.dp
+
+/** Mini player title and artist sizes. The reference title is about 13 pt semibold, the artist about 12 pt. */
+private val CHROME_MINI_TITLE_SIZE = 13.sp
+private val CHROME_MINI_ARTIST_SIZE = 12.sp
+
+/** Gap between the play and next transport slots; the reference centres are 44 pt apart. */
+private val CHROME_TRANSPORT_GAP = 4.dp
+
+/** Next glyph size. The reference next glyph's ink is 24 by 14 pt. */
+private val CHROME_NEXT_GLYPH_SIZE = 28.dp
+
+/** Haze blur radius for the chrome pills, as the player menu card's. */
+private val CHROME_GLASS_BLUR = 28.dp
+
+/**
+ * The glass fill: a near-colourless white tint, so the material takes its
+ * colour from the content behind it. Dark keeps the established bar tint;
+ * light is a translucent white, as the player menu card's.
+ */
+private const val CHROME_GLASS_FILL_DARK = 0.09f
+private const val CHROME_GLASS_FILL_LIGHT = 0.55f
+
+/** The hairline rim around the pills, as the player menu card's border. */
+private const val CHROME_GLASS_BORDER_DARK = 0.12f
+private const val CHROME_GLASS_BORDER_LIGHT = 0.08f
+
+/**
+ * The glass the chrome pills are made of: the regular Liquid Glass variant
+ * — a live blur over the pages, with a translucent fill so the content
+ * behind stays visible and the controls on top stay legible. The fill is
+ * also the fallback tint, so when the haze source is not registered (the
+ * reduce-dynamic-blur setting is on) the pill renders as a translucent
+ * frosted tint rather than an opaque surface: the blur is reduced, the
+ * transparency is not removed.
+ */
+@Composable
+private fun chromeHazeStyle(): HazeStyle {
+    val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+    val fill = if (light) {
+        Color.White.copy(alpha = CHROME_GLASS_FILL_LIGHT)
+    } else {
+        Color.White.copy(alpha = CHROME_GLASS_FILL_DARK)
+    }
+    return HazeStyle(
+        backgroundColor = fill,
+        tints = emptyList(),
+        blurRadius = CHROME_GLASS_BLUR,
+        noiseFactor = 0f,
+        fallbackTint = HazeTint(fill),
+    )
+}
+
+/** The hairline rim around the chrome pills. */
+@Composable
+private fun chromeGlassBorder(): Color =
+    if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
+        Color.Black.copy(alpha = CHROME_GLASS_BORDER_LIGHT)
+    } else {
+        Color.White.copy(alpha = CHROME_GLASS_BORDER_DARK)
+    }
+
+/**
+ * The chrome pills' glass, as one modifier: clip to the pill, the haze
+ * effect over the call site's source, then the rim. The clip comes first,
+ * as the player menu card does it, so the blur is cut to the pill.
+ */
+private fun Modifier.chromeGlass(
+    hazeState: HazeState,
+    style: HazeStyle,
+    border: Color,
+    shape: RoundedCornerShape,
+): Modifier = clip(shape)
+    .optimizedHazeEffect(hazeState, style)
+    .border(1.dp, border, shape)
+
+/**
+ * The mini player title: Footnote-sized semibold, as the reference pill
+ * sets it — smaller than the theme's titleMedium, which reads a size too
+ * large beside the 30 dp artwork.
+ */
+@Composable
+private fun miniPlayerTitleStyle(): TextStyle =
+    MaterialTheme.typography.titleMedium.copy(
+        fontSize = CHROME_MINI_TITLE_SIZE,
+        fontWeight = FontWeight.SemiBold,
+    )
 
 /**
  * The floating chrome: a glass mini player pill above a glass tab bar pill,
@@ -175,26 +315,33 @@ fun AppleMusicChrome(
     dock: PlayerDock? = null,
     /** Dragging the bar's player up into the full player. */
     pull: MiniPlayerPull? = null,
+    /** The haze state the pills sample; the call site registers the pages as its source. */
+    hazeState: HazeState,
     modifier: Modifier = Modifier,
 ) {
-    // Held for the same reason GlassNavBar holds it: the glass factory below
-    // closes over this shape, and a fresh RoundedCornerShape each pass means
-    // a fresh factory lambda and a recomposition on every frame.
+    // Held for the same reason GlassNavBar holds it: the glass below closes
+    // over this shape, and a fresh RoundedCornerShape each pass means a
+    // fresh modifier chain and a recomposition on every frame.
     val pillShape = remember { RoundedCornerShape(percent = 50) }
     val contentColor = glassContentColor()
     val selectedColor = appleMusicBlue()
-    val barTint = glassBarTint()
+    val glassStyle = chromeHazeStyle()
+    val glassBorder = chromeGlassBorder()
     val haptics = rememberHaptics()
 
     // Minimised only while a track is loaded: with nothing playing there is
     // no accessory to fold inline with, so the full tab bar stays up.
     val minimized = scrollConnection.isInline && song != null
 
+    // The bottom margin dips into the safe area the way the reference pill
+    // does: the navigation-bar inset less the overhang, never below the
+    // minimum, so the pill clears the home indicator on every device.
+    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val bottomMargin = maxOf(navBarBottom - CHROME_BOTTOM_OVERHANG, CHROME_BOTTOM_MIN)
     Column(
         modifier = modifier
-            .windowInsetsPadding(floatingBarInsets)
-            .padding(horizontal = BAR_GUTTER)
-            .padding(bottom = 2.dp)
+            .padding(horizontal = CHROME_SIDE_MARGIN)
+            .padding(bottom = bottomMargin)
             .fillMaxWidth(),
     ) {
         if (minimized) {
@@ -203,7 +350,7 @@ fun AppleMusicChrome(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .liquidGlass(shape = pillShape, surfaceTint = barTint),
+                    .chromeGlass(hazeState, glassStyle, glassBorder, pillShape),
             ) {
                 SelectedTabCapsule(
                     tab = tabs[selectedIndex],
@@ -213,7 +360,7 @@ fun AppleMusicChrome(
                         haptics.play(Haptic.Select)
                         scrollConnection.expand()
                     },
-                    modifier = Modifier.padding(PILL_INSET),
+                    modifier = Modifier.padding(CHROME_MINIMISED_CAPSULE_PADDING),
                 )
                 AppleMusicMiniPlayer(
                     song = current,
@@ -248,20 +395,34 @@ fun AppleMusicChrome(
                     onBlockedControl = onBlockedControl,
                     dock = dock,
                     pull = pull,
-                    modifier = Modifier.fillMaxWidth().liquidGlass(shape = pillShape, surfaceTint = barTint),
+                    modifier = Modifier.fillMaxWidth().chromeGlass(hazeState, glassStyle, glassBorder, pillShape),
                 )
                 Spacer(Modifier.height(CHROME_PILL_GAP))
             }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .liquidGlass(shape = pillShape, surfaceTint = barTint)
-                    .padding(PILL_INSET),
+                    .chromeGlass(hazeState, glassStyle, glassBorder, pillShape)
+                    .padding(horizontal = CHROME_TAB_ROW_SIDE, vertical = CHROME_TAB_ROW_VERTICAL),
             ) {
                 tabs.forEachIndexed { index, tab ->
                     val isSelected = index == selectedIndex
                     Box(
-                        modifier = Modifier.weight(1f),
+                        // The cell is the touch target; the capsule inside
+                        // it is wider than the cell, so the click lives here
+                        // rather than on the capsule, or neighbouring tabs
+                        // would share the overlap.
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                role = Role.Tab,
+                                onClick = {
+                                    if (!isSelected) haptics.play(Haptic.Select)
+                                    onTabSelected(index)
+                                },
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         TabCell(
@@ -269,10 +430,6 @@ fun AppleMusicChrome(
                             isSelected = isSelected,
                             tint = if (isSelected) selectedColor else contentColor,
                             pillShape = pillShape,
-                            onClick = {
-                                if (!isSelected) haptics.play(Haptic.Select)
-                                onTabSelected(index)
-                            },
                         )
                     }
                 }
@@ -283,9 +440,9 @@ fun AppleMusicChrome(
 
 /**
  * One tab's icon stacked over its single-word label, in a dark capsule when
- * selected. The capsule hugs its content rather than filling the cell, as
- * the reference pill does; the cell itself is the touch target, so the
- * tappable area stays the full fifth of the bar.
+ * selected. The capsule is a fixed size wider than the cell, as the
+ * reference pill is; the cell itself is the touch target, so the tappable
+ * area stays the full fifth of the bar.
  */
 @Composable
 private fun TabCell(
@@ -293,38 +450,47 @@ private fun TabCell(
     isSelected: Boolean,
     tint: Color,
     pillShape: RoundedCornerShape,
-    onClick: () -> Unit,
 ) {
     Column(
+        verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
+            .size(CHROME_CAPSULE_WIDTH, CHROME_CAPSULE_HEIGHT)
             .background(
                 color = if (isSelected) selectedTabPillColor() else Color.Transparent,
                 shape = pillShape,
-            )
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                role = Role.Tab,
-                onClick = onClick,
-            )
-            .padding(horizontal = TAB_PILL_SIDE_PADDING, vertical = TAB_VERTICAL_PADDING),
+            ),
     ) {
-        Icon(
-            imageVector = tab.icon,
-            contentDescription = tab.label,
-            tint = tint,
-            modifier = Modifier.size(TAB_ICON_SIZE),
-        )
-        Text(
-            text = tab.label,
-            style = MaterialTheme.typography.labelSmall,
-            color = tint,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = TAB_ICON_LABEL_GAP),
-        )
+        TabCellContent(tab = tab, tint = tint)
     }
+}
+
+/**
+ * A tab's icon over its label, shared by [TabCell] and
+ * [SelectedTabCapsule] so the two densities of the selected tab can never
+ * drift apart. The label is 10 pt semibold on a 12 pt leading: the
+ * reference label's cap height is about 7 pt.
+ */
+@Composable
+private fun TabCellContent(tab: BottomTab, tint: Color) {
+    Icon(
+        imageVector = tab.icon,
+        contentDescription = tab.label,
+        tint = tint,
+        modifier = Modifier.size(TAB_ICON_SIZE),
+    )
+    Text(
+        text = tab.label,
+        style = MaterialTheme.typography.labelSmall.copy(
+            fontSize = CHROME_TAB_LABEL_SIZE,
+            lineHeight = CHROME_TAB_LABEL_LINE_HEIGHT,
+            fontWeight = FontWeight.SemiBold,
+        ),
+        color = tint,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(top = CHROME_TAB_ICON_LABEL_GAP),
+    )
 }
 
 /**
@@ -341,31 +507,19 @@ private fun SelectedTabCapsule(
     modifier: Modifier = Modifier,
 ) {
     Column(
+        verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
+            .size(CHROME_CAPSULE_WIDTH, CHROME_CAPSULE_HEIGHT)
             .background(color = selectedTabPillColor(), shape = pillShape)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 role = Role.Tab,
                 onClick = onClick,
-            )
-            .padding(horizontal = TAB_PILL_SIDE_PADDING, vertical = TAB_VERTICAL_PADDING),
+            ),
     ) {
-        Icon(
-            imageVector = tab.icon,
-            contentDescription = tab.label,
-            tint = tint,
-            modifier = Modifier.size(TAB_ICON_SIZE),
-        )
-        Text(
-            text = tab.label,
-            style = MaterialTheme.typography.labelSmall,
-            color = tint,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = TAB_ICON_LABEL_GAP),
-        )
+        TabCellContent(tab = tab, tint = tint)
     }
 }
 
@@ -410,15 +564,15 @@ private fun AppleMusicMiniPlayer(
         label = "miniPlayerPressScale",
     )
 
-    val artSize = if (isInline) 32.dp else 40.dp
+    val artSize = if (isInline) 24.dp else 30.dp
     // Minimised, the cover is a circle, as the old bar's was: it sits at the
     // round end of a pill and echoes it. Expanded it keeps its rounded
     // square. Half the size rather than a percent so the player, flying its
     // artwork into this cover as it closes, can round off into the same
     // radius it lands on — see [playerDockArt].
     val artCorner = if (isInline) artSize / 2 else 8.dp
-    val glyphSlot = if (isInline) 32.dp else 40.dp
-    val glyphSize = if (isInline) 24.dp else 32.dp
+    val glyphSlot = if (isInline) 28.dp else 40.dp
+    val glyphSize = if (isInline) 20.dp else 26.dp
 
     Box(
         contentAlignment = Alignment.Center,
@@ -455,8 +609,10 @@ private fun AppleMusicMiniPlayer(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(
-                    horizontal = if (isInline) 8.dp else 12.dp,
-                    vertical = if (isInline) 4.dp else 8.dp,
+                    start = if (isInline) 8.dp else CHROME_MINI_START_PADDING,
+                    end = if (isInline) 8.dp else CHROME_MINI_END_PADDING,
+                    top = if (isInline) 4.dp else CHROME_MINI_VERTICAL_PADDING,
+                    bottom = if (isInline) 4.dp else CHROME_MINI_VERTICAL_PADDING,
                 ),
         ) {
             MiniPlayerArtwork(song = song, artSize = artSize, artCorner = artCorner, dock = dock)
@@ -469,7 +625,7 @@ private fun AppleMusicMiniPlayer(
                     // the title's weight in the row — a title that shrank as
                     // well would read as a different component rather than
                     // the same one folded up.
-                    style = MaterialTheme.typography.titleMedium,
+                    style = miniPlayerTitleStyle(),
                     color = contentColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -479,12 +635,12 @@ private fun AppleMusicMiniPlayer(
                 Column(Modifier.weight(1f)) {
                     ExplicitSongTitle(
                         song = song,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = miniPlayerTitleStyle(),
                         color = contentColor,
                     )
                     Text(
                         text = song.artist,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = CHROME_MINI_ARTIST_SIZE),
                         color = contentColor.copy(alpha = 0.7f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -520,7 +676,7 @@ private fun AppleMusicMiniPlayer(
             // that, not a second transport button. Previous is not shown in
             // either density — see the header note.
             if (!isInline) {
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(CHROME_TRANSPORT_GAP))
                 IconButton(
                     onClick = {
                         haptics.play(Haptic.SkipNext)
@@ -531,6 +687,7 @@ private fun AppleMusicMiniPlayer(
                 ) {
                     MiniPlayerNextGlyph(
                         tint = contentColor.copy(alpha = if (controlsLocked) 0.3f else 1f),
+                        size = CHROME_NEXT_GLYPH_SIZE,
                     )
                 }
             }

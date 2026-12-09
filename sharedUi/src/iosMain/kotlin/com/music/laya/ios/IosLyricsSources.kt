@@ -1,10 +1,12 @@
 // Destination: sharedUi/src/iosMain/kotlin/com/music/laya/ios/IosLyricsSources.kt
 package com.music.laya.ios
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -29,9 +31,12 @@ import androidx.compose.ui.unit.dp
 import com.music.laya.data.lyrics.LyricsSource
 import com.music.laya.data.settings.AppSettings
 import com.music.laya.sharedui.resources.*
+import com.music.laya.ui.screens.DestructiveRow
 import com.music.laya.ui.screens.RowDivider
 import com.music.laya.ui.screens.SettingsGroup
 import com.music.laya.ui.screens.SettingsRow
+import com.music.laya.ui.screens.settingsPageBackground
+import com.music.laya.ui.screens.settingsSwitchColors
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -81,7 +86,12 @@ internal fun IosLyricsSourcesPage(
     }
 
     Column(
-        modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(contentPadding),
+        modifier = modifier
+            .fillMaxWidth()
+            .fillMaxHeight()
+            .verticalScroll(rememberScrollState())
+            .padding(contentPadding)
+            .background(settingsPageBackground()),
     ) {
         Text(
             text = stringResource(Res.string.lyrics_sources),
@@ -122,7 +132,7 @@ internal fun IosLyricsSourcesPage(
                         }
                     },
                 )
-                RowDivider()
+                if (source != savedOrder.last()) RowDivider()
             }
         }
         SettingsGroup {
@@ -133,13 +143,14 @@ internal fun IosLyricsSourcesPage(
                     Switch(
                         checked = prioritizeSyllableSync,
                         onCheckedChange = { AppSettings.setPrioritizeSyllableSync(it) },
+                        colors = settingsSwitchColors(),
                     )
                 },
                 onClick = { AppSettings.setPrioritizeSyllableSync(!prioritizeSyllableSync) },
             )
             RowDivider()
-            SettingsRow(
-                title = stringResource(Res.string.reset_to_default),
+            DestructiveRow(
+                label = stringResource(Res.string.reset_to_default),
                 onClick = AppSettings::resetLyricsSourceSettings,
             )
         }

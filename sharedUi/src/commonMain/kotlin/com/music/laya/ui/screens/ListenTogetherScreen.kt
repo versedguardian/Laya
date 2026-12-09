@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -89,6 +90,7 @@ import com.music.laya.data.listentogether.JamInviteLink
 import com.music.laya.data.listentogether.ListenTogether
 import com.music.laya.data.listentogether.PartyActivity
 import com.music.laya.data.listentogether.PartyMember
+import com.music.laya.data.listentogether.PartyPreview
 import com.music.laya.data.listentogether.ServerConnectionState
 import com.music.laya.data.listentogether.ServerUrlError
 import kotlinx.coroutines.delay
@@ -142,6 +144,34 @@ fun ListenTogetherScreen(
      * Android/desktop, where [InviteSheet] draws instead.
      */
     inviteSheet: (@Composable (String, String, () -> Unit, () -> Unit) -> Unit)? = null,
+    /**
+     * iOS only: the restyled create-party sheet content. Null on
+     * Android/desktop, where [CreatePartySheet] draws instead.
+     */
+    createSheet: (@Composable (String?, String, (String) -> Unit, Int, (Int) -> Unit, Boolean, Boolean, String?, () -> Unit) -> Unit)? = null,
+    /**
+     * iOS only: the restyled join-by-code sheet content. Null on
+     * Android/desktop, where [JoinPartySheet] draws instead.
+     */
+    joinCodeSheet: (@Composable (String, (String) -> Unit, Boolean, Boolean, String?, () -> Unit) -> Unit)? = null,
+    /**
+     * iOS only: the restyled join-confirm sheet content. Null on
+     * Android/desktop, where [JoinConfirmSheet] draws instead.
+     */
+    confirmSheet: (@Composable (PartyPreview, String?, String, (String) -> Unit, Boolean, String?, () -> Unit, () -> Unit) -> Unit)? = null,
+    /**
+     * iOS only: the server-switch confirm as a sheet. Null on
+     * Android/desktop, where the `AlertDialog` below draws instead.
+     * Arguments are the code to join, the server to switch to (blank for
+     * the built-in server), whether that switch is back to the built-in
+     * server, and the confirm / dismiss actions.
+     */
+    serverSwitchSheet: (@Composable (String, String, Boolean, () -> Unit, () -> Unit) -> Unit)? = null,
+    /**
+     * iOS only: the host-only switch, drawn in the row's trailing slot.
+     * Null on Android/desktop, where the Material3 `Switch` draws instead.
+     */
+    hostOnlySwitch: (@Composable (Boolean, (Boolean) -> Unit) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
@@ -272,69 +302,69 @@ fun ListenTogetherScreen(
 
     pendingServerSwitchInvite?.let { (codeToJoin, serverToSet) ->
         val isSwitchToOfficial = serverToSet.isBlank()
-        AlertDialog(
-            onDismissRequest = {
-                pendingServerSwitchInvite = null
-                onInviteHandled()
-            },
-            title = {
-                Text(
-                    stringResource(
-                        if (isSwitchToOfficial) {
-                            Res.string.listen_together_official_server_dialog_title
-                        } else {
-                            Res.string.listen_together_custom_server_dialog_title
-                        }
-                    ),
-                    style = MaterialTheme.typography.titleLarge,
-                )
-            },
-            text = {
-                Text(
-                    if (isSwitchToOfficial) {
-                        stringResource(Res.string.listen_together_official_server_dialog_message, codeToJoin)
-                    } else {
-                        stringResource(
-                            Res.string.listen_together_custom_server_dialog_message,
-                            serverToSet,
-                            codeToJoin,
-                        )
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val toJoin = codeToJoin
-                        val toSet = serverToSet
-                        pendingServerSwitchInvite = null
-                        // Same next step as any other invite: the confirm
-                        // sheet, not an immediate join. This dialog is only
-                        // consent to talk to a different server at all.
-                        openPartyPreview(toJoin, toSet.ifBlank { null })
-                        onInviteHandled()
-                    },
-                ) {
+        val onConfirmSwitch: () -> Unit = {
+            val toJoin = codeToJoin
+            val toSet = serverToSet
+            pendingServerSwitchInvite = null
+            // Same next step as any other invite: the confirm
+            // sheet, not an immediate join. This dialog is only
+            // consent to talk to a different server at all.
+            openPartyPreview(toJoin, toSet.ifBlank { null })
+            onInviteHandled()
+        }
+        val onDismissSwitch: () -> Unit = {
+            pendingServerSwitchInvite = null
+            onInviteHandled()
+        }
+        // iOS draws its own server-switch sheet; Android/desktop keep the dialog.
+        if (serverSwitchSheet != null) {
+            serverSwitchSheet(codeToJoin, serverToSet, isSwitchToOfficial, onConfirmSwitch, onDismissSwitch)
+        } else {
+            AlertDialog(
+                onDismissRequest = onDismissSwitch,
+                title = {
                     Text(
-                        stringResource(Res.string.listen_together_custom_server_switch_and_join),
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold,
+                        stringResource(
+                            if (isSwitchToOfficial) {
+                                Res.string.listen_together_official_server_dialog_title
+                            } else {
+                                Res.string.listen_together_custom_server_dialog_title
+                            }
+                        ),
+                        style = MaterialTheme.typography.titleLarge,
                     )
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        pendingServerSwitchInvite = null
-                        onInviteHandled()
-                    },
-                ) {
-                    Text(stringResource(Res.string.cancel))
-                }
-            },
-            containerColor = MaterialTheme.colorScheme.surface,
-        )
+                },
+                text = {
+                    Text(
+                        if (isSwitchToOfficial) {
+                            stringResource(Res.string.listen_together_official_server_dialog_message, codeToJoin)
+                        } else {
+                            stringResource(
+                                Res.string.listen_together_custom_server_dialog_message,
+                                serverToSet,
+                                codeToJoin,
+                            )
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = onConfirmSwitch) {
+                        Text(
+                            stringResource(Res.string.listen_together_custom_server_switch_and_join),
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = onDismissSwitch) {
+                        Text(stringResource(Res.string.cancel))
+                    }
+                },
+                containerColor = MaterialTheme.colorScheme.surface,
+            )
+        }
     }
 
     sheet?.let { open ->
@@ -347,22 +377,15 @@ fun ListenTogetherScreen(
                 failure = null
             },
             sheetState = sheetState,
-            containerColor = MaterialTheme.colorScheme.background,
+            containerColor = if (LocalIosSettingsStyle.current) {
+                settingsCardBackground()
+            } else {
+                MaterialTheme.colorScheme.background
+            },
         ) {
             when (open) {
-                PartySheet.Create -> CreatePartySheet(
-                    avatarUrl = ListenTogether.myAvatarUrl(),
-                    nickname = nickname,
-                    onNicknameChange = {
-                        nickname = it.take(80)
-                        ListenTogether.setNickname(nickname)
-                    },
-                    maxMembers = maxMembers,
-                    onMaxMembersChange = { maxMembers = it.coerceIn(2, 10) },
-                    busy = busy,
-                    enabled = signedIn && ListenTogether.hasServer,
-                    error = failure,
-                    onCreate = {
+                PartySheet.Create -> {
+                    val onCreateParty: () -> Unit = {
                         busy = true
                         failure = null
                         scope.launch {
@@ -371,12 +394,41 @@ fun ListenTogetherScreen(
                             busy = false
                             if (failure == null) showInviteAfterCreate()
                         }
-                    },
-                )
+                    }
+                    val onNicknameChangeCreate: (String) -> Unit = {
+                        nickname = it.take(80)
+                        ListenTogether.setNickname(nickname)
+                    }
+                    // iOS draws its own create sheet; Android/desktop keep CreatePartySheet.
+                    if (createSheet != null) {
+                        createSheet(
+                            ListenTogether.myAvatarUrl(),
+                            nickname,
+                            onNicknameChangeCreate,
+                            maxMembers,
+                            { maxMembers = it.coerceIn(2, 10) },
+                            busy,
+                            signedIn && ListenTogether.hasServer,
+                            failure,
+                            onCreateParty,
+                        )
+                    } else {
+                        CreatePartySheet(
+                            avatarUrl = ListenTogether.myAvatarUrl(),
+                            nickname = nickname,
+                            onNicknameChange = onNicknameChangeCreate,
+                            maxMembers = maxMembers,
+                            onMaxMembersChange = { maxMembers = it.coerceIn(2, 10) },
+                            busy = busy,
+                            enabled = signedIn && ListenTogether.hasServer,
+                            error = failure,
+                            onCreate = onCreateParty,
+                        )
+                    }
+                }
 
-                PartySheet.JoinCode -> JoinPartySheet(
-                    code = codeInput,
-                    onCodeChange = { typed ->
+                PartySheet.JoinCode -> {
+                    val onCodeChange: (String) -> Unit = { typed ->
                         codeInput = typed.filter(Char::isLetterOrDigit)
                             .uppercase()
                             .take(ListenTogether.CODE_LENGTH)
@@ -384,28 +436,39 @@ fun ListenTogetherScreen(
                         // code" on screen while the code is being corrected
                         // makes it read as a verdict on what is there now.
                         failure = null
-                    },
-                    busy = busy,
-                    enabled = signedIn && ListenTogether.hasServer,
-                    error = failure,
-                    onSubmit = { openPartyPreview(codeInput, null) },
-                )
+                    }
+                    // iOS draws its own join-code sheet; Android/desktop keep JoinPartySheet.
+                    if (joinCodeSheet != null) {
+                        joinCodeSheet(
+                            codeInput,
+                            onCodeChange,
+                            busy,
+                            signedIn && ListenTogether.hasServer,
+                            failure,
+                            { openPartyPreview(codeInput, null) },
+                        )
+                    } else {
+                        JoinPartySheet(
+                            code = codeInput,
+                            onCodeChange = onCodeChange,
+                            busy = busy,
+                            enabled = signedIn && ListenTogether.hasServer,
+                            error = failure,
+                            onSubmit = { openPartyPreview(codeInput, null) },
+                        )
+                    }
+                }
 
-                is PartySheet.Confirm -> JoinConfirmSheet(
-                    preview = open.preview,
-                    avatarUrl = ListenTogether.myAvatarUrl(),
-                    nickname = nickname,
-                    onNicknameChange = {
+                is PartySheet.Confirm -> {
+                    val onNicknameChangeConfirm: (String) -> Unit = {
                         nickname = it.take(80)
                         ListenTogether.setNickname(nickname)
-                    },
-                    busy = busy,
-                    error = failure,
-                    onDismiss = {
+                    }
+                    val onDismissConfirm: () -> Unit = {
                         sheet = null
                         failure = null
-                    },
-                    onJoin = {
+                    }
+                    val onJoinConfirm: () -> Unit = {
                         busy = true
                         failure = null
                         scope.launch {
@@ -442,8 +505,32 @@ fun ListenTogetherScreen(
                                 sheet = null
                             }
                         }
-                    },
-                )
+                    }
+                    // iOS draws its own confirm sheet; Android/desktop keep JoinConfirmSheet.
+                    if (confirmSheet != null) {
+                        confirmSheet(
+                            open.preview,
+                            ListenTogether.myAvatarUrl(),
+                            nickname,
+                            onNicknameChangeConfirm,
+                            busy,
+                            failure,
+                            onJoinConfirm,
+                            onDismissConfirm,
+                        )
+                    } else {
+                        JoinConfirmSheet(
+                            preview = open.preview,
+                            avatarUrl = ListenTogether.myAvatarUrl(),
+                            nickname = nickname,
+                            onNicknameChange = onNicknameChangeConfirm,
+                            busy = busy,
+                            error = failure,
+                            onDismiss = onDismissConfirm,
+                            onJoin = onJoinConfirm,
+                        )
+                    }
+                }
 
                 PartySheet.Invite -> {
                     val code = state.code.orEmpty()
@@ -472,8 +559,10 @@ fun ListenTogetherScreen(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .then(if (LocalIosSettingsStyle.current) Modifier.fillMaxHeight() else Modifier)
             .verticalScroll(rememberScrollState())
-            .padding(contentPadding),
+            .padding(contentPadding)
+            .background(settingsPageBackground()),
     ) {
         Text(
             text = stringResource(Res.string.listen_together),
@@ -517,6 +606,7 @@ fun ListenTogetherScreen(
                 onSetCapacity = ListenTogether::setMaxMembers,
                 onSetHostOnlyControl = ListenTogether::setHostOnlyControl,
                 onKick = ListenTogether::kick,
+                hostOnlySwitch = hostOnlySwitch,
             )
             // Inside the party branch on purpose. A log of who skipped what is
             // a thing to look back over while a party is running; on the page
@@ -869,6 +959,7 @@ private fun InAParty(
     onSetCapacity: (Int) -> Unit,
     onSetHostOnlyControl: (Boolean) -> Unit,
     onKick: (String) -> Unit,
+    hostOnlySwitch: (@Composable (Boolean, (Boolean) -> Unit) -> Unit)? = null,
 ) {
     SettingsGroup(
         header = stringResource(Res.string.listen_together_code),
@@ -923,9 +1014,9 @@ private fun InAParty(
                     )
                     Text(stringResource(Res.string.listen_together_host_controls), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                TextButton(onClick = { onSetCapacity(state.maxMembers - 1) }, enabled = state.maxMembers > maxOf(2, state.members.size)) { Text("−", color = MaterialTheme.colorScheme.onSurface) }
-                Text("${state.maxMembers}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.width(28.dp), textAlign = TextAlign.Center)
-                TextButton(onClick = { onSetCapacity(state.maxMembers + 1) }, enabled = state.maxMembers < 10) { Text("+", color = MaterialTheme.colorScheme.onSurface) }
+                TextButton(onClick = { onSetCapacity(state.maxMembers - 1) }, enabled = state.maxMembers > maxOf(2, state.members.size)) { Text("−", style = settingsBodyStyle(), color = MaterialTheme.colorScheme.onSurface) }
+                Text("${state.maxMembers}", style = settingsBodyStyle().copy(fontWeight = FontWeight.W600), color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.width(28.dp), textAlign = TextAlign.Center)
+                TextButton(onClick = { onSetCapacity(state.maxMembers + 1) }, enabled = state.maxMembers < 10) { Text("+", style = settingsBodyStyle(), color = MaterialTheme.colorScheme.onSurface) }
             }
             RowDivider()
             SettingsRow(
@@ -933,14 +1024,19 @@ private fun InAParty(
                 title = stringResource(Res.string.listen_together_host_only),
                 subtitle = stringResource(Res.string.listen_together_host_only_subtitle),
                 trailing = {
-                    Switch(
-                        checked = state.hostOnlyControl,
-                        onCheckedChange = onSetHostOnlyControl,
-                        colors = SwitchDefaults.colors(
-                            checkedTrackColor = MaterialTheme.colorScheme.primary,
-                            checkedBorderColor = MaterialTheme.colorScheme.primary,
-                        ),
-                    )
+                    // iOS draws its own switch; Android/desktop keep the Material3 one.
+                    if (hostOnlySwitch != null) {
+                        hostOnlySwitch(state.hostOnlyControl, onSetHostOnlyControl)
+                    } else {
+                        Switch(
+                            checked = state.hostOnlyControl,
+                            onCheckedChange = onSetHostOnlyControl,
+                            colors = SwitchDefaults.colors(
+                                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                                checkedBorderColor = MaterialTheme.colorScheme.primary,
+                            ),
+                        )
+                    }
                 },
                 onClick = { onSetHostOnlyControl(!state.hostOnlyControl) },
             )
@@ -1055,8 +1151,11 @@ private fun MemberRow(member: PartyMember, isYou: Boolean, canKick: Boolean = fa
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp)
-            .padding(horizontal = ROW_INSET, vertical = 10.dp),
+            .heightIn(min = if (LocalIosSettingsStyle.current) 44.dp else 52.dp)
+            .padding(
+                horizontal = ROW_INSET,
+                vertical = if (LocalIosSettingsStyle.current) 11.dp else 10.dp,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -1085,7 +1184,7 @@ private fun MemberRow(member: PartyMember, isYou: Boolean, canKick: Boolean = fa
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = member.displayName,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = settingsBodyStyle(),
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1101,7 +1200,7 @@ private fun MemberRow(member: PartyMember, isYou: Boolean, canKick: Boolean = fa
             if (!member.connected) {
                 Text(
                     text = stringResource(Res.string.listen_together_away),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = settingsSecondaryStyle(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -1110,7 +1209,16 @@ private fun MemberRow(member: PartyMember, isYou: Boolean, canKick: Boolean = fa
             Spacer(Modifier.width(8.dp))
             Badge(stringResource(Res.string.listen_together_host))
         } else if (canKick) {
-            TextButton(onClick = onKick) { Text(stringResource(Res.string.listen_together_remove)) }
+            TextButton(onClick = onKick) {
+                Text(
+                    stringResource(Res.string.listen_together_remove),
+                    color = if (LocalIosSettingsStyle.current) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    },
+                )
+            }
         }
     }
 }
@@ -1149,7 +1257,11 @@ private fun PartyActivityList(entries: List<PartyActivity>) {
 private fun Spinner(modifier: Modifier = Modifier.size(18.dp)) {
     CircularProgressIndicator(
         strokeWidth = 2.dp,
-        color = MaterialTheme.colorScheme.primary,
+        color = if (LocalIosSettingsStyle.current) {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        } else {
+            MaterialTheme.colorScheme.primary
+        },
         modifier = modifier,
     )
 }

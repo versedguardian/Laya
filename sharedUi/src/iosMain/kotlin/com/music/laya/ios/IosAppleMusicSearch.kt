@@ -40,12 +40,10 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.NorthWest
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -84,7 +82,6 @@ import com.music.laya.data.model.artworkAt
 import com.music.laya.data.model.playingRowMatcher
 import com.music.laya.data.model.toSong
 import com.music.laya.ui.components.MessageState
-import com.music.laya.ui.components.PAGE_GUTTER
 import com.music.laya.ui.components.PlayingAccent
 import com.music.laya.ui.components.ROW_DIVIDER_INSET
 import com.music.laya.ui.components.RowMoreButton
@@ -101,6 +98,9 @@ import com.music.laya.ui.components.thumbnailBorder
 import com.music.laya.ui.haptics.Haptic
 import com.music.laya.ui.haptics.rememberHaptics
 import com.music.laya.ui.screens.RecognitionIcon
+
+/** The inset every Search content edge sits at on iOS, measured from the reference (20 pt). The shared `PAGE_GUTTER` stays 16 dp; this file's edges use the iOS-local value. */
+private val SEARCH_GUTTER = 20.dp
 
 /**
  * The iOS Search tab: a large title, a pill search field, and a two-column
@@ -237,8 +237,8 @@ fun IosAppleMusicSearch(
                 style = MaterialTheme.typography.displayLarge,
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.padding(
-                    start = PAGE_GUTTER,
-                    end = PAGE_GUTTER,
+                    start = SEARCH_GUTTER,
+                    end = SEARCH_GUTTER,
                     top = 8.dp,
                     bottom = 14.dp,
                 ),
@@ -255,7 +255,7 @@ fun IosAppleMusicSearch(
                 } else {
                     stringResource(Res.string.search_field_placeholder)
                 },
-                modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 4.dp),
+                modifier = Modifier.padding(start = SEARCH_GUTTER, end = SEARCH_GUTTER, bottom = 4.dp),
                 shape = RoundedCornerShape(percent = 50),
                 trailing = {
                     VoiceSearchButton(
@@ -277,7 +277,7 @@ fun IosAppleMusicSearch(
                     enter = fadeIn() + expandVertically(),
                     exit = fadeOut() + shrinkVertically(),
                 ) {
-                    Box(Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 4.dp)) {
+                    Box(Modifier.padding(start = SEARCH_GUTTER, end = SEARCH_GUTTER, bottom = 4.dp)) {
                         sourceSwitcher()
                     }
                 }
@@ -390,8 +390,8 @@ fun IosAppleMusicSearch(
                                 Text(
                                     text = title,
                                     modifier = Modifier.padding(
-                                        start = PAGE_GUTTER,
-                                        end = PAGE_GUTTER,
+                                        start = SEARCH_GUTTER,
+                                        end = SEARCH_GUTTER,
                                         top = 16.dp,
                                         bottom = 6.dp,
                                     ),
@@ -486,7 +486,7 @@ private fun LazyListScope.searchGenreGrid(
         UiState.Loading -> {
             item(key = "search-grid:skeleton") {
                 Column(
-                    modifier = Modifier.padding(horizontal = PAGE_GUTTER),
+                    modifier = Modifier.padding(horizontal = SEARCH_GUTTER),
                     verticalArrangement = Arrangement.spacedBy(SEARCH_GRID_SPACING),
                 ) {
                     repeat(3) {
@@ -523,7 +523,7 @@ private fun LazyListScope.searchGenreGrid(
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(SEARCH_GRID_SPACING),
                     modifier = Modifier
-                        .padding(horizontal = PAGE_GUTTER)
+                        .padding(horizontal = SEARCH_GUTTER)
                         .padding(bottom = SEARCH_GRID_SPACING),
                 ) {
                     row.forEach { item ->
@@ -587,7 +587,7 @@ private fun SearchGenreCard(
         )
         Text(
             text = item.title,
-            style = MaterialTheme.typography.titleLarge.copy(
+            style = MaterialTheme.typography.headlineMedium.copy(
                 shadow = Shadow(Color.Black.copy(alpha = .35f), offset = Offset(0f, 1f), blurRadius = 6f),
             ),
             fontWeight = FontWeight.Bold,
@@ -630,7 +630,7 @@ private val SEARCH_CARD_GROUND = Color(0xFF121214)
 /** Gap between genre cards, in both directions. */
 private val SEARCH_GRID_SPACING = 12.dp
 
-private val SEARCH_CARD_SHAPE = RoundedCornerShape(16.dp)
+private val SEARCH_CARD_SHAPE = RoundedCornerShape(12.dp)
 
 /** Width over height, pitched from the reference layout's two-column cards. */
 private const val SEARCH_CARD_ASPECT = 1.6f
@@ -714,7 +714,7 @@ private fun TopResultCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 18.dp, bottom = 8.dp)
+            .padding(start = SEARCH_GUTTER, end = SEARCH_GUTTER, top = 18.dp, bottom = 8.dp)
             .longPressMenuClickable(onClick = onPlay, onLongClick = onLongPress)
             .contextClick(onLongPress),
     ) {
@@ -756,22 +756,18 @@ private fun TopResultCard(
         }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedButton(
+            AppleButton(
                 onClick = onPlay,
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-            ) {
-                Icon(Icons.Rounded.PlayArrow, contentDescription = null)
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(Res.string.play))
-            }
-            OutlinedButton(
+                label = stringResource(Res.string.play),
+                icon = Icons.Rounded.PlayArrow,
+                style = AppleButtonStyle.Outlined,
+            )
+            AppleButton(
                 onClick = onPlaylist,
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
-            ) {
-                Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null)
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(Res.string.playlist_action))
-            }
+                label = stringResource(Res.string.playlist_action),
+                icon = Icons.AutoMirrored.Rounded.PlaylistAdd,
+                style = AppleButtonStyle.Outlined,
+            )
         }
     }
 }
@@ -825,7 +821,7 @@ private fun SuggestionRow(
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .padding(
-                start = PAGE_GUTTER,
+                start = SEARCH_GUTTER,
                 end = 8.dp,
                 top = 6.dp,
                 bottom = 6.dp,
@@ -893,7 +889,7 @@ private fun LazyListScope.searchTypeaheadDropdown(
     )
     item(key = "typeahead:divider") {
         HorizontalDivider(
-            modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER),
+            modifier = Modifier.padding(start = SEARCH_GUTTER, end = SEARCH_GUTTER),
             thickness = 0.5.dp,
             color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
         )
@@ -946,7 +942,7 @@ private fun TypeaheadSongRow(
             .fillMaxWidth()
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress)
-            .padding(horizontal = PAGE_GUTTER, vertical = 6.dp),
+            .padding(horizontal = SEARCH_GUTTER, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(52.dp)) {
@@ -1001,7 +997,7 @@ private fun LazyListScope.recentSearches(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = PAGE_GUTTER, vertical = 10.dp),
+                .padding(horizontal = SEARCH_GUTTER, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -1050,7 +1046,7 @@ private fun LazyListScope.recentAddonSearches(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = PAGE_GUTTER, vertical = 10.dp),
+                .padding(horizontal = SEARCH_GUTTER, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -1076,7 +1072,7 @@ private fun LazyListScope.recentAddonSearches(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable { onClick(term) }
-                .padding(start = PAGE_GUTTER, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                .padding(start = SEARCH_GUTTER, end = 8.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
@@ -1137,7 +1133,7 @@ private fun RecentSearchEntityRow(
                 .fillMaxWidth()
                 .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
                 .contextClick(onLongPress)
-                .padding(start = PAGE_GUTTER, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                .padding(start = SEARCH_GUTTER, end = 8.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(52.dp)) {
@@ -1198,7 +1194,7 @@ private fun BrowseRow(item: BrowseItem, onClick: () -> Unit, onLongPress: (() ->
             .fillMaxWidth()
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress)
-            .padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
+            .padding(horizontal = SEARCH_GUTTER, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AsyncImage(
@@ -1248,7 +1244,7 @@ private fun SearchFilterTabs(filter: SearchFilter, onFilterChange: (SearchFilter
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = PAGE_GUTTER, vertical = 6.dp),
+            .padding(horizontal = SEARCH_GUTTER, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

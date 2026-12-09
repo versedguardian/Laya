@@ -12,12 +12,16 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -47,6 +51,7 @@ import org.jetbrains.compose.resources.stringResource
  * behind for the track to be added to a second time.
  */
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 internal fun IosLocalPlaylistPicker(song: Song, onDismiss: () -> Unit, notify: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     val playlists by LocalPlaylists.playlists.collectAsState()
@@ -70,11 +75,12 @@ internal fun IosLocalPlaylistPicker(song: Song, onDismiss: () -> Unit, notify: (
         return
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.add_to_playlist)) },
-        text = {
-            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+    // A native sheet, not an alert: grabber, drag to dismiss, rows. Cancel
+    // stays, as the sheet's explicit way out besides the drag.
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp)) {
+            SheetTitle(stringResource(Res.string.add_to_playlist))
+            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth().clickable { creating = true }.padding(vertical = 10.dp),
@@ -117,36 +123,39 @@ internal fun IosLocalPlaylistPicker(song: Song, onDismiss: () -> Unit, notify: (
                     }
                 }
             }
-        },
-        confirmButton = {},
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.cancel)) } },
-    )
+            TextButton(onDismiss, Modifier.fillMaxWidth()) { Text(stringResource(Res.string.cancel)) }
+            Spacer(Modifier.height(4.dp))
+        }
+    }
 }
 
 /** Name only: a local playlist has no visibility to choose. */
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 internal fun IosCreateLocalPlaylistDialog(onDismiss: () -> Unit, onCreate: (String) -> Unit) {
     var name by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.new_playlist)) },
-        text = {
+    // A native sheet, not an alert: the name field, with Create trailing
+    // and Cancel beside it. The sheet's own drag is the other way out.
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp)) {
+            SheetTitle(stringResource(Res.string.new_playlist))
             TextField(
                 value = name,
                 onValueChange = { name = it },
                 singleLine = true,
                 placeholder = { Text(stringResource(Res.string.playlist_name)) },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             )
-        },
-        confirmButton = {
-            TextButton(
-                enabled = name.isNotBlank(),
-                onClick = { onCreate(name.trim()) },
-            ) { Text(stringResource(Res.string.create_playlist)) }
-        },
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.cancel)) } },
-    )
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.End) {
+                TextButton(onDismiss) { Text(stringResource(Res.string.cancel)) }
+                TextButton(
+                    enabled = name.isNotBlank(),
+                    onClick = { onCreate(name.trim()) },
+                ) { Text(stringResource(Res.string.create_playlist)) }
+            }
+            Spacer(Modifier.height(4.dp))
+        }
+    }
 }
 
 /**
@@ -155,6 +164,7 @@ internal fun IosCreateLocalPlaylistDialog(onDismiss: () -> Unit, onCreate: (Stri
  * dialog: the list is on this device only, and there is nothing to undo.
  */
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 internal fun IosLocalPlaylistMenu(
     playlist: LocalPlaylist,
     onDismiss: () -> Unit,
@@ -162,29 +172,30 @@ internal fun IosLocalPlaylistMenu(
     onDelete: () -> Unit,
 ) {
     var name by remember { mutableStateOf(playlist.title) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.rename_playlist)) },
-        text = {
-            Column {
-                TextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+    // A native sheet, not an alert: the name field, Save beside Cancel,
+    // and Delete as its own red row below — the destructive act reads as one.
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp)) {
+            SheetTitle(stringResource(Res.string.rename_playlist))
+            TextField(
+                value = name,
+                onValueChange = { name = it },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            )
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.End) {
+                TextButton(onDismiss) { Text(stringResource(Res.string.cancel)) }
                 TextButton(
-                    onClick = onDelete,
-                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                ) { Text(stringResource(Res.string.delete_playlist)) }
+                    enabled = name.isNotBlank() && name != playlist.title,
+                    onClick = { onRename(name.trim()) },
+                ) { Text(stringResource(Res.string.save_name)) }
             }
-        },
-        confirmButton = {
             TextButton(
-                enabled = name.isNotBlank() && name != playlist.title,
-                onClick = { onRename(name.trim()) },
-            ) { Text(stringResource(Res.string.save_name)) }
-        },
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.cancel)) } },
-    )
+                onClick = onDelete,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(stringResource(Res.string.delete_playlist)) }
+            Spacer(Modifier.height(4.dp))
+        }
+    }
 }

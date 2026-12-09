@@ -2,6 +2,7 @@ package com.music.laya.ui.screens
 
 import com.music.laya.data.sources.LosslessSource
 import com.music.laya.data.sources.lossless.LosslessProvider
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,6 +13,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -39,6 +41,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -113,7 +116,12 @@ fun SourcesPage(
     }
 
     Column(
-        modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(contentPadding),
+        modifier = modifier
+            .fillMaxWidth()
+            .then(if (LocalIosSettingsStyle.current) Modifier.fillMaxHeight() else Modifier)
+            .verticalScroll(rememberScrollState())
+            .padding(contentPadding)
+            .background(settingsPageBackground()),
     ) {
         Text(
             text = stringResource(Res.string.source),
@@ -173,7 +181,7 @@ fun SourcesPage(
                         if (config.kind == SourceKind.YOUTUBE) {
                             Text(
                                 stringResource(Res.string.always_on),
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = settingsBodyStyle(),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         } else Row {
@@ -194,15 +202,12 @@ fun SourcesPage(
                                         LosslessSource.toggled(it, LosslessSource.providerFor(config.kind))?.let { p -> onVerify(p, config.id) }
                                     }
                                 },
-                                colors = SwitchDefaults.colors(
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                    checkedBorderColor = MaterialTheme.colorScheme.primary,
-                                ),
+                                colors = settingsSwitchColors(),
                             )
                         }
                     },
                 )
-                RowDivider()
+                if (config != ordered.last()) RowDivider()
             }
             SettingsRow(
                 icon = Icons.Rounded.Add,
@@ -291,7 +296,11 @@ private fun AddonEditor(config: SourceConfig, onDismiss: () -> Unit) {
 
     ModalBottomSheet(
         onDismissRequest = { if (!busy) onDismiss() },
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = if (LocalIosSettingsStyle.current) {
+            settingsCardBackground()
+        } else {
+            MaterialTheme.colorScheme.background
+        },
     ) {
         Column(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, bottom = 24.dp)) {
             Text(
@@ -302,6 +311,7 @@ private fun AddonEditor(config: SourceConfig, onDismiss: () -> Unit) {
             )
             Text(
                 status?.first ?: stringResource(Res.string.addon_url_description),
+                style = settingsBodyStyle(),
                 color = when (status?.second) {
                     false -> MaterialTheme.colorScheme.error
                     else -> MaterialTheme.colorScheme.onSurface
@@ -327,14 +337,21 @@ private fun AddonEditor(config: SourceConfig, onDismiss: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TextButton(onClick = { run(thenSave = false) }, enabled = baseUrl.isNotBlank() && !busy) {
-                    Text(stringResource(if (busy) Res.string.testing else Res.string.test))
+                    Text(
+                        stringResource(if (busy) Res.string.testing else Res.string.test),
+                        style = settingsBodyStyle(),
+                    )
                 }
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = onDismiss, enabled = !busy) {
-                    Text(stringResource(Res.string.cancel))
+                    Text(stringResource(Res.string.cancel), style = settingsBodyStyle())
                 }
                 TextButton(onClick = { run(thenSave = true) }, enabled = baseUrl.isNotBlank() && !busy) {
-                    Text(stringResource(Res.string.save))
+                    Text(
+                        stringResource(Res.string.save),
+                        style = settingsBodyStyle(),
+                        fontWeight = if (LocalIosSettingsStyle.current) FontWeight.SemiBold else FontWeight.Normal,
+                    )
                 }
             }
             // Red, on its own row: removing a source is the destructive act
@@ -346,7 +363,11 @@ private fun AddonEditor(config: SourceConfig, onDismiss: () -> Unit) {
                     enabled = !busy,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Text(stringResource(Res.string.remove_source), color = MaterialTheme.colorScheme.error)
+                    Text(
+                        stringResource(Res.string.remove_source),
+                        style = settingsBodyStyle(),
+                        color = MaterialTheme.colorScheme.error,
+                    )
                 }
             }
         }

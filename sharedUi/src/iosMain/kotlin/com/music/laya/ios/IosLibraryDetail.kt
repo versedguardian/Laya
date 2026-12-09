@@ -81,13 +81,15 @@ import com.music.laya.ui.components.CoverPlaceholder
 import com.music.laya.ui.components.ExplicitSongTitle
 import com.music.laya.ui.components.LIBRARY_GRID_SPACING
 import com.music.laya.ui.components.MessageState
-import com.music.laya.ui.components.PAGE_GUTTER
 import com.music.laya.ui.components.longPressMenuClickable
 import com.music.laya.ui.icons.LayaIcons
 import com.music.laya.ui.screens.sortedForDetail
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+
+/** The inset every Library detail content edge sits at on iOS, measured from the reference (20 pt). The shared `PAGE_GUTTER` stays 16 dp; this file's edges use the iOS-local value. */
+private val LIBRARY_DETAIL_GUTTER = 20.dp
 
 /**
  * The Library's collection pages on iOS, in the reference music app's shape.
@@ -366,8 +368,8 @@ internal fun IosLibraryDetailScreen(
 /** The gold star the reference puts beside a downloaded track or a pinned playlist. */
 private val STAR_GOLD = Color(0xFFFFC107)
 
-/** The inset a divider under a 56 dp artwork row starts at. */
-private val ROW_DIVIDER_INSET = PAGE_GUTTER + 56.dp + 12.dp
+/** The inset a divider under a 48 dp artwork row starts at. */
+private val ROW_DIVIDER_INSET = LIBRARY_DETAIL_GUTTER + 48.dp + 12.dp
 
 /** A shelf of items sorted by title, in the caller's chosen order. */
 private fun List<ShelfItem>.sortedShelfItems(sort: LibrarySort): List<ShelfItem> = when (sort) {
@@ -421,14 +423,14 @@ private fun LibraryPlayShuffleRow(
     onShuffle: () -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER, vertical = 16.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = LIBRARY_DETAIL_GUTTER, vertical = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Button(
             onClick = onPlay,
             enabled = enabled,
-            modifier = Modifier.weight(1f).height(56.dp),
-            shape = RoundedCornerShape(28.dp),
+            modifier = Modifier.weight(1f).height(40.dp),
+            shape = RoundedCornerShape(20.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.surfaceVariant,
                 contentColor = MaterialTheme.colorScheme.onSurface,
@@ -441,8 +443,8 @@ private fun LibraryPlayShuffleRow(
         Button(
             onClick = onShuffle,
             enabled = enabled,
-            modifier = Modifier.weight(1f).height(56.dp),
-            shape = RoundedCornerShape(28.dp),
+            modifier = Modifier.weight(1f).height(40.dp),
+            shape = RoundedCornerShape(20.dp),
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.surfaceVariant,
                 contentColor = MaterialTheme.colorScheme.onSurface,
@@ -543,7 +545,7 @@ internal fun IosLibrarySongsScreen(
         LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = listPadding) {
             item(key = "header") {
                 Column {
-                    Box(Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER)) {
+                    Box(Modifier.fillMaxWidth().padding(horizontal = LIBRARY_DETAIL_GUTTER)) {
                         Box(Modifier.align(Alignment.TopEnd)) {
                             DetailCapsule {
                                 IconButton(onClick = { sortMenuOpen = true }, modifier = Modifier.size(44.dp)) {
@@ -578,7 +580,7 @@ internal fun IosLibrarySongsScreen(
                         color = MaterialTheme.colorScheme.onBackground,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(start = PAGE_GUTTER, top = 4.dp, end = PAGE_GUTTER),
+                        modifier = Modifier.padding(start = LIBRARY_DETAIL_GUTTER, top = 4.dp, end = LIBRARY_DETAIL_GUTTER),
                     )
                     LibraryPlayShuffleRow(
                         enabled = visible.isNotEmpty(),
@@ -597,7 +599,7 @@ internal fun IosLibrarySongsScreen(
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = PAGE_GUTTER, top = 20.dp, bottom = 4.dp),
+                        modifier = Modifier.padding(start = LIBRARY_DETAIL_GUTTER, top = 20.dp, bottom = 4.dp),
                     )
                 }
                 itemsIndexed(section.songs, key = { index, song -> "${section.letter}:$index:${song.videoId}" }) { index, song ->
@@ -656,7 +658,7 @@ private fun LibrarySongRow(
             .fillMaxWidth()
             .heightIn(min = 64.dp)
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
-            .padding(start = PAGE_GUTTER, end = 8.dp, top = 6.dp, bottom = 6.dp),
+            .padding(start = LIBRARY_DETAIL_GUTTER, end = 8.dp, top = 6.dp, bottom = 6.dp),
     ) {
         if (downloaded) {
             Icon(
@@ -668,7 +670,7 @@ private fun LibrarySongRow(
             Spacer(Modifier.width(6.dp))
         }
         Box(
-            modifier = Modifier.size(56.dp).clip(RoundedCornerShape(6.dp)),
+            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(6.dp)),
         ) {
             CoverPlaceholder(LayaIcons.MusicNote, Modifier.matchParentSize())
             song.thumbnailUrl?.let { art ->
@@ -684,7 +686,7 @@ private fun LibrarySongRow(
             )
             Text(
                 text = song.artist,
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -743,7 +745,7 @@ internal fun IosLibraryAlbumsScreen(
         contentPadding = contentPadding,
         horizontalArrangement = Arrangement.spacedBy(LIBRARY_GRID_SPACING),
         verticalArrangement = Arrangement.spacedBy(20.dp),
-        modifier = modifier.fillMaxSize().padding(horizontal = PAGE_GUTTER),
+        modifier = modifier.fillMaxSize().padding(horizontal = LIBRARY_DETAIL_GUTTER),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column {
@@ -814,7 +816,7 @@ internal fun IosLibraryArtistsScreen(
     LazyColumn(modifier = modifier.fillMaxSize(), contentPadding = contentPadding) {
         item(key = "header") {
             Column {
-                Box(Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER)) {
+                Box(Modifier.fillMaxWidth().padding(horizontal = LIBRARY_DETAIL_GUTTER)) {
                     Box(Modifier.align(Alignment.TopEnd)) {
                         DetailCapsule {
                             IconButton(onClick = { sortMenuOpen = true }, modifier = Modifier.size(44.dp)) {
@@ -835,7 +837,7 @@ internal fun IosLibraryArtistsScreen(
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(start = PAGE_GUTTER, top = 4.dp, end = PAGE_GUTTER, bottom = 12.dp),
+                    modifier = Modifier.padding(start = LIBRARY_DETAIL_GUTTER, top = 4.dp, end = LIBRARY_DETAIL_GUTTER, bottom = 12.dp),
                 )
             }
         }
@@ -850,7 +852,7 @@ internal fun IosLibraryArtistsScreen(
                         .fillMaxWidth()
                         .heightIn(min = 64.dp)
                         .clickable { onItemClick(item) }
-                        .padding(start = PAGE_GUTTER, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                        .padding(start = LIBRARY_DETAIL_GUTTER, end = 8.dp, top = 6.dp, bottom = 6.dp),
                 ) {
                     Box(
                         modifier = Modifier.size(44.dp).clip(CircleShape),
@@ -878,7 +880,7 @@ internal fun IosLibraryArtistsScreen(
                 }
                 if (index < sorted.lastIndex) {
                     HorizontalDivider(
-                        modifier = Modifier.padding(start = PAGE_GUTTER + 44.dp + 12.dp),
+                        modifier = Modifier.padding(start = LIBRARY_DETAIL_GUTTER + 44.dp + 12.dp),
                         thickness = 0.5.dp,
                         color = MaterialTheme.colorScheme.outline,
                     )
@@ -924,7 +926,7 @@ internal fun IosLibraryPlaylistsScreen(
     LazyColumn(modifier = modifier.fillMaxSize(), contentPadding = contentPadding) {
         item(key = "header") {
             Column {
-                Box(Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER)) {
+                Box(Modifier.fillMaxWidth().padding(horizontal = LIBRARY_DETAIL_GUTTER)) {
                     Box(Modifier.align(Alignment.TopEnd)) {
                         DetailCapsule {
                             IconButton(onClick = onNewPlaylist, modifier = Modifier.size(44.dp)) {
@@ -948,7 +950,7 @@ internal fun IosLibraryPlaylistsScreen(
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(start = PAGE_GUTTER, top = 4.dp, end = PAGE_GUTTER, bottom = 12.dp),
+                    modifier = Modifier.padding(start = LIBRARY_DETAIL_GUTTER, top = 4.dp, end = LIBRARY_DETAIL_GUTTER, bottom = 12.dp),
                 )
             }
         }
@@ -971,7 +973,7 @@ internal fun IosLibraryPlaylistsScreen(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = PAGE_GUTTER, top = 20.dp, bottom = 4.dp),
+                    modifier = Modifier.padding(start = LIBRARY_DETAIL_GUTTER, top = 20.dp, bottom = 4.dp),
                 )
             }
         }
@@ -1003,7 +1005,7 @@ private fun LibraryPlaylistRow(
                 .fillMaxWidth()
                 .heightIn(min = 64.dp)
                 .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
-                .padding(start = PAGE_GUTTER, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                .padding(start = LIBRARY_DETAIL_GUTTER, end = 8.dp, top = 6.dp, bottom = 6.dp),
         ) {
             if (isPinned) {
                 Icon(
@@ -1015,7 +1017,7 @@ private fun LibraryPlaylistRow(
                 Spacer(Modifier.width(6.dp))
             }
             Box(
-                modifier = Modifier.size(56.dp).clip(RoundedCornerShape(6.dp)),
+                modifier = Modifier.size(48.dp).clip(RoundedCornerShape(6.dp)),
             ) {
                 CoverPlaceholder(Icons.AutoMirrored.Rounded.QueueMusic, Modifier.matchParentSize())
                 item.thumbnailUrl?.let { art ->
@@ -1174,7 +1176,7 @@ private fun DownloadedRow(
                 .fillMaxWidth()
                 .heightIn(min = 54.dp)
                 .clickable(onClick = onClick)
-                .padding(horizontal = PAGE_GUTTER),
+                .padding(horizontal = LIBRARY_DETAIL_GUTTER),
         ) {
             Icon(
                 imageVector = icon,
@@ -1200,7 +1202,7 @@ private fun DownloadedRow(
         }
         if (showDivider) {
             HorizontalDivider(
-                modifier = Modifier.padding(start = PAGE_GUTTER + 24.dp + 16.dp),
+                modifier = Modifier.padding(start = LIBRARY_DETAIL_GUTTER + 24.dp + 16.dp),
                 thickness = 0.5.dp,
                 color = MaterialTheme.colorScheme.outline,
             )

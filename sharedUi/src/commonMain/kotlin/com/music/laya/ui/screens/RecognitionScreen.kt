@@ -111,7 +111,11 @@ fun RecognitionScreen(
     if (showSteps) {
         ModalBottomSheet(
             onDismissRequest = { showSteps = false },
-            containerColor = MaterialTheme.colorScheme.background,
+            containerColor = if (LocalIosSettingsStyle.current) {
+                settingsCardBackground()
+            } else {
+                MaterialTheme.colorScheme.background
+            },
         ) {
             Column(
                 modifier = Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, bottom = 24.dp),
@@ -133,9 +137,12 @@ fun RecognitionScreen(
                         showSteps = false
                         RecognitionShortcutHint.dismiss()
                     },
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    modifier = Modifier.fillMaxWidth().height(prominentButtonHeight(48.dp)),
                 ) {
-                    Text(stringResource(Res.string.recognize_shortcut_ok))
+                    Text(
+                        stringResource(Res.string.recognize_shortcut_ok),
+                        style = prominentButtonLabelStyle(),
+                    )
                 }
             }
         }
@@ -157,7 +164,7 @@ fun RecognitionScreen(
         }
     }
 
-    LazyColumn(modifier = modifier.fillMaxSize(), contentPadding = contentPadding) {
+    LazyColumn(modifier = modifier.fillMaxSize().background(settingsPageBackground()), contentPadding = contentPadding) {
         // iOS only: the large title, as the other pushed pages draw one.
         // Same metrics as the Sources page's title.
         if (title != null) {
@@ -188,7 +195,7 @@ fun RecognitionScreen(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             text = statusText(s),
-                            style = MaterialTheme.typography.bodyLarge,
+                            style = settingsBodyStyle(),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.padding(horizontal = 32.dp),
@@ -196,8 +203,15 @@ fun RecognitionScreen(
                         if (s.isActive) {
                             TextButton(onClick = MusicRecognizer::cancel) { Text(stringResource(Res.string.recognize_cancel)) }
                         } else if (s == RecognitionState.NotRecognized || s is RecognitionState.Failed) {
-                            Button(onClick = onListen, modifier = Modifier.padding(top = 12.dp)) {
-                                Text(stringResource(Res.string.recognize_try_again))
+                            Button(
+                                onClick = onListen,
+                                modifier = Modifier.padding(top = 12.dp)
+                                    .then(if (LocalIosSettingsStyle.current) Modifier.height(50.dp) else Modifier),
+                            ) {
+                                Text(
+                                    stringResource(Res.string.recognize_try_again),
+                                    style = prominentButtonLabelStyle(),
+                                )
                             }
                         }
                     }
@@ -415,21 +429,25 @@ private fun ResultCard(track: RecognizedTrack, finding: Boolean, missing: Boolea
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(20.dp))
-        Button(onClick = onPlay, enabled = !finding, modifier = Modifier.height(48.dp)) {
+        Button(onClick = onPlay, enabled = !finding, modifier = Modifier.height(prominentButtonHeight(48.dp))) {
             if (finding) {
-                CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                CircularProgressIndicator(
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(18.dp),
+                )
                 Spacer(Modifier.size(10.dp))
-                Text(stringResource(Res.string.recognize_finding))
+                Text(stringResource(Res.string.recognize_finding), style = prominentButtonLabelStyle())
             } else {
                 Icon(Icons.Rounded.PlayArrow, contentDescription = null)
                 Spacer(Modifier.size(6.dp))
-                Text(stringResource(Res.string.recognize_play))
+                Text(stringResource(Res.string.recognize_play), style = prominentButtonLabelStyle())
             }
         }
         if (missing) {
             Text(
                 stringResource(Res.string.recognize_not_on_laya),
-                style = MaterialTheme.typography.bodyMedium,
+                style = settingsSecondaryStyle(),
                 color = MaterialTheme.colorScheme.error,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 12.dp),
@@ -466,21 +484,29 @@ private fun HistoryRow(
         Column(Modifier.weight(1f)) {
             Text(
                 track.title,
-                style = MaterialTheme.typography.bodyLarge,
+                style = settingsBodyStyle(),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 if (missing) stringResource(Res.string.recognize_not_on_laya) else "${track.artist} · ${recognizedAgo(track.recognizedAt)}",
-                style = MaterialTheme.typography.bodyMedium,
+                style = settingsSecondaryStyle(),
                 color = if (missing) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
         if (finding) {
-            CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.padding(12.dp).size(20.dp))
+            CircularProgressIndicator(
+                strokeWidth = 2.dp,
+                color = if (LocalIosSettingsStyle.current) {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                } else {
+                    MaterialTheme.colorScheme.primary
+                },
+                modifier = Modifier.padding(12.dp).size(20.dp),
+            )
         } else {
             IconButton(onClick = onRemove) {
                 Icon(

@@ -384,15 +384,17 @@ fun Modifier.playerDockArt(dock: PlayerDock?, corner: Dp): Modifier {
  * against its own play button — about half as wide again and two thirds as
  * tall — and squashed by the same 0.85, so the two players' next buttons
  * read as one glyph at two sizes. Shared with the glass bar's docked player.
+ * The size is a parameter so the iOS chrome can set its own (28 dp) while
+ * the old bar keeps the default.
  */
 @Composable
-fun MiniPlayerNextGlyph(tint: Color) {
+fun MiniPlayerNextGlyph(tint: Color, size: Dp = NEXT_GLYPH_SIZE) {
     Icon(
         painter = painterResource(Res.drawable.ic_player_next),
         contentDescription = stringResource(Res.string.widget_next),
         tint = tint,
         modifier = Modifier
-            .size(NEXT_GLYPH_SIZE)
+            .size(size)
             .graphicsLayer { scaleY = 0.85f },
     )
 }

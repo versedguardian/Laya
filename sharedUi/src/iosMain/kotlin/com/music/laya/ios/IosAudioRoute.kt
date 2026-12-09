@@ -1,12 +1,18 @@
 package com.music.laya.ios
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -145,40 +151,91 @@ internal fun IosAudioPipeline(hazeState: HazeState, onDismiss: () -> Unit) {
     val outRate = outputRateHz()
     val lossless = stats?.isLossless == true
     PlayerDrawer(hazeState = hazeState, title = stringResource(Res.string.audio_pipeline), onDismiss = onDismiss) {
-        Section(stringResource(Res.string.pipeline_track_info)) {
-            Line(stringResource(Res.string.pipeline_source), stats?.sourceName ?: none)
-            Line(stringResource(Res.string.pipeline_format), NerdStats.codecLabel(stats?.mimeType) ?: stats?.mimeType ?: none)
-            Line(stringResource(Res.string.pipeline_bit_depth), if (lossless) stats?.bitDepth?.let { "$it-bit" } ?: none else none)
-            Line(stringResource(Res.string.pipeline_sample_rate), inRate?.let(::rateText) ?: none)
-            Line(stringResource(Res.string.pipeline_bitrate), stats?.bitrateKbps?.let { "$it kbps" } ?: none)
-            Line(stringResource(Res.string.pipeline_channels), when (val c = stats?.channels) { null -> none; 1 -> stringResource(Res.string.mono); 2 -> stringResource(Res.string.stereo); else -> stringResource(Res.string.pipeline_surround_channels, c) })
-        }
-        Section(stringResource(Res.string.pipeline_resampler)) {
-            Line(stringResource(Res.string.pipeline_io_rate), if (inRate != null && outRate != null) "${rateText(inRate)} → ${rateText(outRate)}" else none)
-        }
-        Section(stringResource(Res.string.pipeline_output_device)) {
-            Line(stringResource(Res.string.pipeline_device_name), outputs.firstOrNull { it.isActive }?.let { it.name.ifBlank { stringResource(Res.string.ios_speaker_name) } } ?: none)
-            Line(stringResource(Res.string.pipeline_route), route?.portType?.ifBlank { null } ?: none)
-            Line(stringResource(Res.string.pipeline_sample_rate), outRate?.let(::rateText) ?: none)
-            Line(stringResource(Res.string.pipeline_channels), route?.channels?.takeIf { it > 0 }?.toString() ?: none)
-            Line(stringResource(Res.string.pipeline_io_buffer), route?.ioBufferMs?.takeIf { it > 0 }?.let { "$it ms" } ?: none)
+        Section(
+            stringResource(Res.string.pipeline_track_info),
+            listOf(
+                stringResource(Res.string.pipeline_source) to (stats?.sourceName ?: none),
+                stringResource(Res.string.pipeline_format) to (NerdStats.codecLabel(stats?.mimeType) ?: stats?.mimeType ?: none),
+                stringResource(Res.string.pipeline_bit_depth) to (if (lossless) stats?.bitDepth?.let { "$it-bit" } ?: none else none),
+                stringResource(Res.string.pipeline_sample_rate) to (inRate?.let(::rateText) ?: none),
+                stringResource(Res.string.pipeline_bitrate) to (stats?.bitrateKbps?.let { "$it kbps" } ?: none),
+                stringResource(Res.string.pipeline_channels) to when (val c = stats?.channels) { null -> none; 1 -> stringResource(Res.string.mono); 2 -> stringResource(Res.string.stereo); else -> stringResource(Res.string.pipeline_surround_channels, c) },
+            ),
+        )
+        Section(
+            stringResource(Res.string.pipeline_resampler),
+            listOf(
+                stringResource(Res.string.pipeline_io_rate) to (if (inRate != null && outRate != null) "${rateText(inRate)} → ${rateText(outRate)}" else none),
+            ),
+        )
+        Section(
+            stringResource(Res.string.pipeline_output_device),
+            listOf(
+                stringResource(Res.string.pipeline_device_name) to (outputs.firstOrNull { it.isActive }?.let { it.name.ifBlank { stringResource(Res.string.ios_speaker_name) } } ?: none),
+                stringResource(Res.string.pipeline_route) to (route?.portType?.ifBlank { null } ?: none),
+                stringResource(Res.string.pipeline_sample_rate) to (outRate?.let(::rateText) ?: none),
+                stringResource(Res.string.pipeline_channels) to (route?.channels?.takeIf { it > 0 }?.toString() ?: none),
+                stringResource(Res.string.pipeline_io_buffer) to (route?.ioBufferMs?.takeIf { it > 0 }?.let { "$it ms" } ?: none),
+            ),
+        )
+    }
+}
+
+/**
+ * One diagnostics group: a footnote section header over an inset grouped
+ * card of label/value rows, as the Settings rows draw them. The old
+ * version ran each pair as one inline "Label: value" line at 12.5 sp
+ * with no separation between pairs; a readout is a list, and a list on
+ * iOS is grouped rows with the value on the trailing side.
+ */
+@Composable
+private fun Section(title: String, rows: List<Pair<String, String>>) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 18.dp)) {
+        Text(
+            title.uppercase(),
+            color = Color.White.copy(alpha = 0.55f),
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+        )
+        Column(
+            Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color.White.copy(alpha = 0.05f)),
+        ) {
+            rows.forEachIndexed { index, (label, value) ->
+                if (index > 0) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = 14.dp),
+                        thickness = 0.5.dp,
+                        color = Color.White.copy(alpha = 0.08f),
+                    )
+                }
+                PipelineRow(label, value)
+            }
         }
     }
 }
 
 @Composable
-private fun Section(title: String, content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
-        Text(title.uppercase(), color = Color.White, fontSize = 11.5.sp, fontWeight = FontWeight.W600)
-        Spacer(Modifier.height(6.dp))
-        content()
-    }
-}
-
-@Composable
-private fun Line(label: String, value: String) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 1.dp)) {
-        Text("$label: ", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
-        Text(value, color = Color.White.copy(alpha = 0.82f), fontSize = 12.5.sp, style = MaterialTheme.typography.bodySmall)
+private fun PipelineRow(label: String, value: String) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            color = Color.White.copy(alpha = 0.85f),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = value,
+            color = Color.White.copy(alpha = 0.55f),
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }

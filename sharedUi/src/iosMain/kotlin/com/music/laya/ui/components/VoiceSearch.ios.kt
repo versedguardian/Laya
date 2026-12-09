@@ -91,7 +91,7 @@ actual fun VoiceSearchButton(onResult: (String) -> Unit, onPartial: (String) -> 
     problem?.let { message ->
         AlertDialog(
             onDismissRequest = { problem = null },
-            confirmButton = { TextButton(onClick = { problem = null }) { Text("OK") } },
+            confirmButton = { TextButton(onClick = { problem = null }) { Text(stringResource(Res.string.ok)) } },
             text = { Text(message) },
         )
     }

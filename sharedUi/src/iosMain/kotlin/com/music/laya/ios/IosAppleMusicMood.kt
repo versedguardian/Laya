@@ -8,13 +8,10 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,7 +30,6 @@ import com.music.laya.data.model.UiState
 import com.music.laya.sharedui.resources.Res
 import com.music.laya.sharedui.resources.nothing_to_explore
 import com.music.laya.sharedui.resources.retry
-import com.music.laya.ui.components.PAGE_GUTTER
 import com.music.laya.ui.components.ShelfRow
 import com.music.laya.ui.components.feedSkeleton
 import com.music.laya.ui.screens.MOOD_CARD_ASPECT
@@ -42,6 +38,9 @@ import com.music.laya.ui.screens.ShelfCard
 import com.music.laya.ui.screens.localizeShelfSubtitle
 import com.music.laya.ui.screens.localizeShelfTitle
 import org.jetbrains.compose.resources.stringResource
+
+/** The inset every Mood content edge sits at on iOS, measured from the reference (20 pt). The shared `PAGE_GUTTER` stays 16 dp; this file's edges use the iOS-local value. */
+private val MOOD_GUTTER = 20.dp
 
 /**
  * A mood / genre page on iOS: the large title, the category's own coloured
@@ -86,8 +85,8 @@ internal fun IosAppleMusicMoodScreen(
                 // The shared screen's exact spacing, so the heading stays put
                 // when switching between the pages that carry one.
                 modifier = Modifier.padding(
-                    start = PAGE_GUTTER,
-                    end = PAGE_GUTTER,
+                    start = MOOD_GUTTER,
+                    end = MOOD_GUTTER,
                     top = 8.dp,
                     bottom = 14.dp,
                 ),
@@ -101,7 +100,7 @@ internal fun IosAppleMusicMoodScreen(
                 item = item,
                 titleStyle = MaterialTheme.typography.titleLarge,
                 modifier = Modifier
-                    .padding(horizontal = PAGE_GUTTER)
+                    .padding(horizontal = MOOD_GUTTER)
                     .padding(bottom = MOOD_PAGE_SECTION_GAP)
                     .aspectRatio(MOOD_CARD_ASPECT)
                     .clip(MOOD_HERO_SHAPE),
@@ -121,7 +120,7 @@ internal fun IosAppleMusicMoodScreen(
                         Column(Modifier.padding(bottom = MOOD_PAGE_SECTION_GAP)) {
                             MoodShelfHeader(title = shelf.title, subtitle = shelf.subtitle)
                             ShelfRow(
-                                contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+                                contentPadding = PaddingValues(horizontal = MOOD_GUTTER),
                                 horizontalArrangement = Arrangement.spacedBy(14.dp),
                             ) {
                                 items(shelf.items) { shelfItem ->
@@ -163,11 +162,11 @@ private fun MoodShelfHeader(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = PAGE_GUTTER, vertical = 10.dp),
+            .padding(horizontal = MOOD_GUTTER, vertical = 10.dp),
     ) {
         Text(
             text = localizeShelfTitle(title),
-            style = MaterialTheme.typography.headlineMedium,
+            style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground,
             maxLines = 2,
@@ -204,7 +203,7 @@ internal fun MoodShowAllStateMessage(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = PAGE_GUTTER + 6.dp, vertical = 48.dp),
+            .padding(horizontal = MOOD_GUTTER + 6.dp, vertical = 48.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -215,22 +214,11 @@ internal fun MoodShowAllStateMessage(
             textAlign = TextAlign.Center,
         )
         if (onRetry != null) {
-            Button(
+            AppleButton(
                 onClick = onRetry,
-                shape = RoundedCornerShape(50),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                ),
-                contentPadding = PaddingValues(horizontal = 24.dp, vertical = 0.dp),
-                modifier = Modifier.heightIn(min = 44.dp),
-            ) {
-                Text(
-                    text = stringResource(Res.string.retry),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
+                label = stringResource(Res.string.retry),
+                style = AppleButtonStyle.Primary,
+            )
         }
     }
 }

@@ -16,9 +16,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -33,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -44,8 +46,14 @@ import com.music.laya.ui.components.PillTextField
 import com.music.laya.ui.components.thumbnailBorder
 import com.music.laya.ui.screens.AccountCard
 import com.music.laya.ui.screens.DestructiveRow
+import com.music.laya.ui.screens.LocalIosSettingsStyle
+import com.music.laya.ui.screens.RowDivider
 import com.music.laya.ui.screens.SettingsGroup
 import com.music.laya.ui.screens.SettingsRow
+import com.music.laya.ui.screens.settingsBodyStyle
+import com.music.laya.ui.screens.settingsCardBackground
+import com.music.laya.ui.screens.settingsSecondaryStyle
+import com.music.laya.ui.screens.settingsSwitchColors
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -78,7 +86,7 @@ internal fun IosAccountSection(
     fun Toggle(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) = SettingsRow(
         title = title,
         subtitle = subtitle,
-        trailing = { Switch(checked = checked, onCheckedChange = onChange) },
+        trailing = { Switch(checked = checked, onCheckedChange = onChange, colors = settingsSwitchColors()) },
         onClick = { onChange(!checked) },
     )
     fun matches(vararg keywords: String?): Boolean =
@@ -102,11 +110,11 @@ internal fun IosAccountSection(
                     onClick = onSpotify,
                 )
                 if (spotifyConnected) {
-                    HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
+                    RowDivider()
                     Toggle(stringResource(Res.string.spotify_canvas_auto_hide), stringResource(Res.string.spotify_canvas_auto_hide_subtitle), autoHide, AppSettings::setSpotifyCanvasAutoHide)
-                    HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
+                    RowDivider()
                     Toggle(stringResource(Res.string.prioritize_spotify_canvas), stringResource(Res.string.prioritize_spotify_canvas_subtitle), prioritize, AppSettings::setPrioritizeSpotifyCanvas)
-                    HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
+                    RowDivider()
                     DestructiveRow(label = stringResource(Res.string.spotify_disconnect), onClick = onSpotifyDisconnect)
                 }
             }
@@ -131,13 +139,10 @@ private fun IosScrobblingGroup() {
     var showLbToken by remember { mutableStateOf(false) }
 
     @Composable
-    fun RowDivider() = HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
-
-    @Composable
     fun Toggle(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) = SettingsRow(
         title = title,
         subtitle = subtitle,
-        trailing = { Switch(checked = checked, onCheckedChange = onChange) },
+        trailing = { Switch(checked = checked, onCheckedChange = onChange, colors = settingsSwitchColors()) },
         onClick = { onChange(!checked) },
     )
 
@@ -151,6 +156,7 @@ private fun IosScrobblingGroup() {
                     onCheckedChange = { checked ->
                         if (checked && lbToken.isBlank()) showLbToken = true else AppSettings.setListenBrainzEnabled(checked)
                     },
+                    colors = settingsSwitchColors(),
                 )
             },
             onClick = { showLbToken = true },
@@ -178,6 +184,7 @@ private fun IosScrobblingGroup() {
                     onCheckedChange = { checked ->
                         if (checked && lastfmSessionKey.isBlank()) showLastfmLogin = true else AppSettings.setLastfmEnabled(checked)
                     },
+                    colors = settingsSwitchColors(),
                 )
             },
             onClick = {
@@ -222,6 +229,7 @@ private fun IosScrobblingGroup() {
     if (showLastfmLogin) LastfmLoginDialog(onDismiss = { showLastfmLogin = false })
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ListenBrainzTokenDialog(onDismiss: () -> Unit) {
     var token by remember { mutableStateOf(AppSettings.listenBrainzToken.value) }
@@ -230,24 +238,53 @@ private fun ListenBrainzTokenDialog(onDismiss: () -> Unit) {
         AppSettings.setListenBrainzEnabled(token.isNotBlank())
         onDismiss()
     }
-    androidx.compose.material3.AlertDialog(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.listenbrainz_token)) },
-        text = {
-            Column {
-                Text(stringResource(Res.string.listenbrainz_token_description), Modifier.padding(bottom = 12.dp))
-                PillTextField(
-                    value = token,
-                    onValueChange = { token = it },
-                    placeholder = stringResource(Res.string.api_token),
-                )
-            }
+        containerColor = if (LocalIosSettingsStyle.current) {
+            settingsCardBackground()
+        } else {
+            MaterialTheme.colorScheme.background
         },
-        confirmButton = { TextButton(onClick = ::save) { Text(stringResource(Res.string.save)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } },
-    )
+    ) {
+        Column(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, bottom = 24.dp)) {
+            Text(
+                text = stringResource(Res.string.listenbrainz_token),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+            Text(
+                text = stringResource(Res.string.listenbrainz_token_description),
+                style = settingsSecondaryStyle(),
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(bottom = 12.dp),
+            )
+            PillTextField(
+                value = token,
+                onValueChange = { token = it },
+                placeholder = stringResource(Res.string.api_token),
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(Res.string.cancel), style = settingsBodyStyle())
+                }
+                TextButton(onClick = ::save) {
+                    Text(
+                        stringResource(Res.string.save),
+                        style = settingsBodyStyle(),
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+        }
+    }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LastfmLoginDialog(onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
@@ -290,52 +327,80 @@ private fun LastfmLoginDialog(onDismiss: () -> Unit) {
         }
     }
 
-    androidx.compose.material3.AlertDialog(
+    ModalBottomSheet(
         onDismissRequest = { if (!loading) onDismiss() },
-        title = { Text(stringResource(Res.string.lastfm_login)) },
-        text = {
-            Column {
+        containerColor = if (LocalIosSettingsStyle.current) {
+            settingsCardBackground()
+        } else {
+            MaterialTheme.colorScheme.background
+        },
+    ) {
+        Column(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, bottom = 24.dp)) {
+            Text(
+                text = stringResource(Res.string.lastfm_login),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+            Text(
+                text = error ?: stringResource(Res.string.lastfm_login_description),
+                style = settingsSecondaryStyle(),
+                color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(bottom = 12.dp),
+            )
+            PillTextField(
+                value = username,
+                onValueChange = { username = it },
+                placeholder = stringResource(Res.string.username),
+                enabled = !loading,
+            )
+            Spacer(Modifier.height(8.dp))
+            PillTextField(
+                value = password,
+                onValueChange = { password = it },
+                placeholder = stringResource(Res.string.password),
+                enabled = !loading,
+                isPassword = true,
+            )
+            if (needsOwnKey) {
                 Text(
-                    error ?: stringResource(Res.string.lastfm_login_description),
-                    color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(bottom = 12.dp),
+                    text = stringResource(Res.string.lastfm_own_credentials),
+                    style = settingsSecondaryStyle(),
+                    modifier = Modifier.padding(vertical = 8.dp),
                 )
                 PillTextField(
-                    value = username,
-                    onValueChange = { username = it },
-                    placeholder = stringResource(Res.string.username),
+                    value = apiKey,
+                    onValueChange = { apiKey = it },
+                    placeholder = stringResource(Res.string.lastfm_api_key),
                     enabled = !loading,
                 )
                 Spacer(Modifier.height(8.dp))
                 PillTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    placeholder = stringResource(Res.string.password),
+                    value = secret,
+                    onValueChange = { secret = it },
+                    placeholder = stringResource(Res.string.lastfm_api_secret),
                     enabled = !loading,
                     isPassword = true,
                 )
-                if (needsOwnKey) {
-                    Text(stringResource(Res.string.lastfm_own_credentials), Modifier.padding(vertical = 8.dp))
-                    PillTextField(
-                        value = apiKey,
-                        onValueChange = { apiKey = it },
-                        placeholder = stringResource(Res.string.lastfm_api_key),
-                        enabled = !loading,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    PillTextField(
-                        value = secret,
-                        onValueChange = { secret = it },
-                        placeholder = stringResource(Res.string.lastfm_api_secret),
-                        enabled = !loading,
-                        isPassword = true,
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = onDismiss, enabled = !loading) {
+                    Text(stringResource(Res.string.cancel), style = settingsBodyStyle())
+                }
+                TextButton(onClick = ::signIn, enabled = canSignIn && !loading) {
+                    Text(
+                        stringResource(Res.string.sign_in),
+                        style = settingsBodyStyle(),
+                        fontWeight = FontWeight.SemiBold,
                     )
                 }
             }
-        },
-        confirmButton = { TextButton(onClick = ::signIn, enabled = canSignIn && !loading) { Text(stringResource(Res.string.sign_in)) } },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !loading) { Text(stringResource(Res.string.cancel)) } },
-    )
+        }
+    }
 }
 
 /**
@@ -352,9 +417,9 @@ private fun IosAccountsGroup(onAddAccount: () -> Unit, onRemoveActive: () -> Uni
         topSpacing = 0.dp,
     ) {
         accounts.forEachIndexed { index, login ->
-            if (index > 0) HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
+            if (index > 0) RowDivider()
             login.profiles.forEachIndexed { profileIndex, profile ->
-                if (profileIndex > 0) HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
+                if (profileIndex > 0) RowDivider()
                 IosProfileRow(
                     profile = profile,
                     login = login,
@@ -363,9 +428,9 @@ private fun IosAccountsGroup(onAddAccount: () -> Unit, onRemoveActive: () -> Uni
                 )
             }
         }
-        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
+        RowDivider()
         SettingsRow(icon = Icons.Rounded.Add, title = stringResource(Res.string.add_account), onClick = onAddAccount)
-        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
+        RowDivider()
         DestructiveRow(label = stringResource(Res.string.sign_out), onClick = onRemoveActive)
     }
 }
@@ -373,7 +438,10 @@ private fun IosAccountsGroup(onAddAccount: () -> Unit, onRemoveActive: () -> Uni
 @Composable
 private fun IosProfileRow(profile: IosProfile, login: IosAccount, active: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(
+            horizontal = if (LocalIosSettingsStyle.current) 16.dp else 14.dp,
+            vertical = if (LocalIosSettingsStyle.current) 11.dp else 10.dp,
+        ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val avatar = Modifier.size(40.dp).clip(CircleShape).thumbnailBorder(CircleShape)
@@ -385,10 +453,10 @@ private fun IosProfileRow(profile: IosProfile, login: IosAccount, active: Boolea
             }
         }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(profile.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(profile.name, style = settingsBodyStyle(), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 if (profile.brand) stringResource(Res.string.brand_account) else login.email.ifBlank { profile.handle },
-                style = MaterialTheme.typography.bodySmall,
+                style = settingsSecondaryStyle(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

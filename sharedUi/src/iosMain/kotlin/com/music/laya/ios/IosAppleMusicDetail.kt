@@ -119,7 +119,6 @@ import com.music.laya.ui.components.ExplicitSongTitle
 import com.music.laya.ui.components.LIBRARY_GRID_SPACING
 import com.music.laya.ui.components.MessageState
 import com.music.laya.ui.components.NUMBERED_ROW_DIVIDER_INSET
-import com.music.laya.ui.components.PAGE_GUTTER
 import com.music.laya.ui.components.ROW_DIVIDER_INSET
 import com.music.laya.ui.components.SHELF_CARD_WIDTH
 import com.music.laya.ui.components.SearchPlayingBars
@@ -138,6 +137,9 @@ import com.music.laya.ui.theme.ArtworkPalette
 import com.music.laya.ui.theme.rememberArtworkPalette
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+
+/** The inset every Detail content edge sits at on iOS, measured from the reference (20 pt). The shared `PAGE_GUTTER` stays 16 dp; this file's edges use the iOS-local value. */
+private val DETAIL_GUTTER = 20.dp
 
 private const val MAX_ARTIST_SONGS = 20
 private const val ARTIST_ROW_MAX_ITEMS = 5
@@ -162,13 +164,13 @@ private val RELEASE_ACTION_GAP = 14.dp
 private val RELEASE_ACTIONS_MAX_WIDTH = 420.dp
 
 /** The inset the header text and the action pills share. */
-private val HEADER_GUTTER = PAGE_GUTTER + 8.dp
+private val HEADER_GUTTER = DETAIL_GUTTER + 8.dp
 
 /** Extra breathing room for the editorial copy on album and artist pages. */
-private val ABOUT_GUTTER = PAGE_GUTTER + 6.dp
+private val ABOUT_GUTTER = DETAIL_GUTTER + 6.dp
 
 /** The artist bio and everything below it: the page edge every page shares. */
-private val ARTIST_CONTENT_GUTTER = PAGE_GUTTER
+private val ARTIST_CONTENT_GUTTER = DETAIL_GUTTER
 
 /**
  * How far past the foot of the artist photo the name is allowed to hang.
@@ -1379,7 +1381,7 @@ private fun TopSongsHeading(
     ) {
         Text(
             text = stringResource(Res.string.top_songs),
-            style = MaterialTheme.typography.headlineMedium,
+            style = MaterialTheme.typography.titleLarge,
             color = palette.onBackground,
             modifier = Modifier.weight(1f, fill = false),
         )
@@ -1419,13 +1421,13 @@ private fun TopSongRow(
             .padding(horizontal = ARTIST_CONTENT_GUTTER, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(56.dp)) {
+        Box(Modifier.size(48.dp)) {
             AsyncImage(
                 model = song.artworkAt(ROW_ART_PX),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(56.dp)
+                    .size(48.dp)
                     .clip(RoundedCornerShape(7.dp))
                     .thumbnailBorder(RoundedCornerShape(7.dp))
                     .background(palette.elevated),
@@ -1480,7 +1482,7 @@ private fun SuggestedDetailRow(
         modifier = Modifier
             .fillMaxWidth()
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
-            .padding(horizontal = PAGE_GUTTER, vertical = 4.dp),
+            .padding(horizontal = DETAIL_GUTTER, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(52.dp)) {
@@ -1531,7 +1533,7 @@ private fun DetailSectionHeading(
     title: String,
     palette: ArtworkPalette,
     onShowAll: (() -> Unit)? = null,
-    horizontalPadding: Dp = PAGE_GUTTER,
+    horizontalPadding: Dp = DETAIL_GUTTER,
 ) {
     Row(
         modifier = Modifier
@@ -1547,7 +1549,7 @@ private fun DetailSectionHeading(
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.headlineMedium,
+            style = MaterialTheme.typography.titleLarge,
             color = palette.onBackground,
             modifier = Modifier.weight(1f, fill = false),
         )
@@ -1619,7 +1621,7 @@ private fun DetailShelfGridPage(
 ) {
     val gridState = rememberLazyGridState()
     BoxWithConstraints(modifier.fillMaxSize().background(palette.background)) {
-        val grid = libraryGrid(maxWidth - PAGE_GUTTER * 2)
+        val grid = libraryGrid(maxWidth - DETAIL_GUTTER * 2)
         LazyVerticalGrid(
             columns = GridCells.Fixed(grid.columns),
             state = gridState,
@@ -1631,7 +1633,7 @@ private fun DetailShelfGridPage(
             verticalArrangement = Arrangement.spacedBy(20.dp),
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = PAGE_GUTTER),
+                .padding(horizontal = DETAIL_GUTTER),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 Text(

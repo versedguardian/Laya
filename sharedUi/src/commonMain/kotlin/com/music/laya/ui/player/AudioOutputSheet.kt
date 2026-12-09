@@ -33,7 +33,7 @@ import androidx.compose.material.icons.rounded.Waves
 import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
+import com.music.laya.ui.theme.LayaSwitch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -329,7 +329,7 @@ private fun ReverbRow() {
         }
         // Drawn only: the row is the control, so a click on the thumb and one
         // beside it do the same thing and are announced once.
-        Switch(
+        LayaSwitch(
             checked = enabled,
             onCheckedChange = null,
             colors = SwitchDefaults.colors(

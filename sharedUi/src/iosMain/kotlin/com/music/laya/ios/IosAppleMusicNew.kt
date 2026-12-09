@@ -61,7 +61,6 @@ import com.music.laya.sharedui.resources.nonstop_format
 import com.music.laya.sharedui.resources.nothing_to_explore
 import com.music.laya.sharedui.resources.retry
 import com.music.laya.ui.components.MessageState
-import com.music.laya.ui.components.PAGE_GUTTER
 import com.music.laya.ui.components.PlayingAccent
 import com.music.laya.ui.components.PullToRefresh
 import com.music.laya.ui.components.SearchPlayingBars
@@ -74,6 +73,9 @@ import com.music.laya.ui.screens.MOOD_CARD_ASPECT
 import com.music.laya.ui.screens.MoodGenreSleeve
 import com.music.laya.ui.screens.Shelf
 import org.jetbrains.compose.resources.stringResource
+
+/** The inset every New content edge sits at on iOS, measured from the reference (20 pt). The shared `PAGE_GUTTER` stays 16 dp; this file's edges use the iOS-local value. */
+private val NEW_GUTTER = 20.dp
 
 /**
  * The New tab on iOS: the featured release, the mood stations, the newest
@@ -131,8 +133,8 @@ internal fun IosAppleMusicNewScreen(
                     // Explore's exact spacing, so the heading stays put when
                     // switching between the tabs that carry one.
                     modifier = Modifier.padding(
-                        start = PAGE_GUTTER,
-                        end = PAGE_GUTTER,
+                        start = NEW_GUTTER,
+                        end = NEW_GUTTER,
                         top = 8.dp,
                         bottom = 14.dp,
                     ),
@@ -346,7 +348,7 @@ private fun NewHeroCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier.padding(horizontal = PAGE_GUTTER)) {
+    Column(modifier.padding(horizontal = NEW_GUTTER)) {
         Text(
             text = hero.eyebrow().uppercase(),
             style = MaterialTheme.typography.labelLarge,
@@ -428,13 +430,13 @@ private fun NewSectionHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = PAGE_GUTTER, vertical = 10.dp)
+            .padding(horizontal = NEW_GUTTER, vertical = 10.dp)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.headlineMedium,
+            style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground,
             maxLines = 1,
@@ -460,7 +462,7 @@ private fun NewMoodRow(
     modifier: Modifier = Modifier,
 ) {
     ShelfRow(
-        contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+        contentPadding = PaddingValues(horizontal = NEW_GUTTER),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         modifier = modifier,
     ) {
@@ -527,7 +529,7 @@ private fun NewSongRow(
                 onLongClick = { onSongLongPress(song) },
             )
             .contextClick { onSongLongPress(song) }
-            .padding(horizontal = PAGE_GUTTER, vertical = 4.dp),
+            .padding(horizontal = NEW_GUTTER, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(56.dp)) {
@@ -579,7 +581,7 @@ private const val NEW_HERO_ASPECT = 1.4f
 private val NEW_SECTION_GAP = 26.dp
 
 /** Divider inset: gutter + artwork + gap, so the rule starts under the text. */
-private val NEW_SONG_DIVIDER_INSET = PAGE_GUTTER + 56.dp + 12.dp
+private val NEW_SONG_DIVIDER_INSET = NEW_GUTTER + 56.dp + 12.dp
 
 /** Rows shown before the header's full list takes over. */
 private const val BEST_NEW_SONGS_ROWS = 10

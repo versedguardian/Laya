@@ -3,6 +3,7 @@ package com.music.laya.ios
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
@@ -25,7 +26,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
@@ -47,8 +47,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.music.laya.data.home.HomeDialRounds
 import com.music.laya.data.model.HEADER_ART_PX
@@ -58,9 +60,7 @@ import com.music.laya.data.model.Song
 import com.music.laya.data.model.UiState
 import com.music.laya.data.model.artworkAt
 import com.music.laya.sharedui.resources.*
-import com.music.laya.ui.components.HERO_CARD_RATIO
 import com.music.laya.ui.components.MessageState
-import com.music.laya.ui.components.PAGE_GUTTER
 import com.music.laya.ui.components.PlayingAccent
 import com.music.laya.ui.components.PullToRefresh
 import com.music.laya.ui.components.SearchPlayingBars
@@ -69,10 +69,8 @@ import com.music.laya.ui.components.SignInBanner
 import com.music.laya.ui.components.contextClick
 import com.music.laya.ui.components.feedMoreSkeleton
 import com.music.laya.ui.components.feedSkeleton
-import com.music.laya.ui.components.heroCardWidth
 import com.music.laya.ui.components.longPressMenuClickable
 import com.music.laya.ui.components.recentlyPlayedSkeleton
-import com.music.laya.ui.components.thumbnailBorder
 import com.music.laya.ui.home.HomeCategoryChips
 import com.music.laya.ui.home.HomeDialInputs
 import com.music.laya.ui.icons.LayaIcons
@@ -83,7 +81,59 @@ import com.music.laya.ui.screens.localizeShelfTitle
 import org.jetbrains.compose.resources.stringResource
 
 /** Space between sections: the old feed's shelf spacing, kept. */
-private val SECTION_SPACING = 26.dp
+private val SECTION_SPACING = 28.dp
+
+/**
+ * Opacity of the hero caption's scrim band. At 0.90 over the lightest
+ * artwork the white title still reads at 7:1 and the 72%-white artist list
+ * at 5.3:1, while artwork text behind the caption drops to an illegible
+ * dark-on-dark ghost (see VERIFICATION.md). The old gradient's 0.78 at the
+ * very bottom, transparent at the top, left the title at 1.7:1 and the
+ * artist list at 2.1:1 over the defect screenshot's light artwork.
+ */
+private const val HERO_SCRIM_ALPHA = 0.90f
+
+/** Height of the fade above the solid caption band: the gradient runs out over this strip, so the band's top edge never reads as a hard line. */
+private val SCRIM_FADE_HEIGHT = 40.dp
+
+/**
+ * The lead card's share of the row on iOS, measured from the reference
+ * (277pt of a 440pt screen), with the same kind of ceiling the shared
+ * width has so a wider screen never turns the card into a poster.
+ */
+private const val HERO_CARD_FRACTION_IOS = 0.63f
+private val HERO_CARD_MAX_WIDTH_IOS = 280.dp
+
+/** A lead card's proportions on iOS: 3:4 portrait, measured from the reference (277 x 369pt). */
+private const val HERO_CARD_RATIO_IOS = 0.75f
+
+/** A lead card's corner radius on iOS, measured from the reference. */
+private val HERO_CARD_CORNER_IOS = 15.dp
+
+/**
+ * How wide a lead card should be in a row [available] wide — the iOS
+ * answer to the shared heroCardWidth, whose 0.70 share and 0.92 ratio are
+ * the shared (Android) card's shape.
+ */
+private fun heroCardWidthIos(available: Dp): Dp =
+    minOf(available * HERO_CARD_FRACTION_IOS, HERO_CARD_MAX_WIDTH_IOS)
+
+/** The inset every Home content edge sits at on iOS, measured from the reference (card and title edges at 20pt). */
+private val HOME_GUTTER = 20.dp
+
+/** Share of the row a shelf card takes on iOS, measured from the reference (180pt of a 440pt screen). */
+private const val SHELF_CARD_FRACTION_IOS = 0.41f
+private val SHELF_CARD_MAX_WIDTH_IOS = 180.dp
+
+/** A shelf card's corner radius on iOS, measured from the reference. */
+private val SHELF_CARD_CORNER_IOS = 7.dp
+
+/**
+ * How wide a shelf card should be in a row [available] wide — the iOS
+ * answer to the shared fixed 150dp card size.
+ */
+private fun shelfCardWidthIos(available: Dp): Dp =
+    minOf(available * SHELF_CARD_FRACTION_IOS, SHELF_CARD_MAX_WIDTH_IOS)
 
 /** How far the list scrolls before the large title has fully collapsed. */
 private val COLLAPSE_DISTANCE = 64.dp
@@ -203,7 +253,7 @@ internal fun IosAppleMusicHome(
                             onSelect = {
                                 dials.onSelectChip(if (it == 0) null else dials.chips[it - 1])
                             },
-                            modifier = Modifier.padding(bottom = 8.dp),
+                            modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp),
                         )
                     }
                 }
@@ -273,12 +323,12 @@ internal fun IosAppleMusicHome(
 @Composable
 private fun AppleMusicHomeHeader(collapse: Float, refreshing: Boolean) {
     val large = MaterialTheme.typography.displayLarge
-    val small = MaterialTheme.typography.headlineLarge
+    val small = MaterialTheme.typography.titleLarge.copy(fontSize = 17.sp)
     Box(
         Modifier
             .fillMaxWidth()
             .height(lerp(HEADER_REST_HEIGHT, HEADER_COLLAPSED_HEIGHT, collapse))
-            .padding(start = PAGE_GUTTER, end = AVATAR_CLEARANCE),
+            .padding(start = HOME_GUTTER, end = AVATAR_CLEARANCE),
         contentAlignment = Alignment.CenterStart,
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -403,23 +453,49 @@ private fun AppleMusicSectionHeader(
     subtitle: String,
     onShowAll: (() -> Unit)?,
 ) {
+    // The chevron sits right after the title, as in the reference — not
+    // pinned to the trailing edge. The whole heading is the Show All
+    // target, so the tap area is the full row rather than a 48dp button.
     Row(
         modifier = Modifier
-            .padding(horizontal = PAGE_GUTTER)
-            .padding(top = 4.dp, bottom = 10.dp)
-            .fillMaxWidth(),
+            .padding(horizontal = HOME_GUTTER)
+            .padding(top = 4.dp, bottom = 14.dp)
+            .fillMaxWidth()
+            .then(
+                if (onShowAll != null) {
+                    Modifier.clickable(
+                        onClickLabel = stringResource(Res.string.show_all),
+                        onClick = onShowAll,
+                    )
+                } else {
+                    Modifier
+                },
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.semantics { heading() },
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .semantics { heading() },
+                )
+                if (onShowAll != null) {
+                    Spacer(Modifier.width(4.dp))
+                    Icon(
+                        imageVector = LayaIcons.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
             if (subtitle.isNotBlank()) {
                 Text(
                     text = localizeShelfSubtitle(subtitle),
@@ -427,15 +503,6 @@ private fun AppleMusicSectionHeader(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        if (onShowAll != null) {
-            IconButton(onClick = onShowAll) {
-                Icon(
-                    imageVector = LayaIcons.ChevronRight,
-                    contentDescription = stringResource(Res.string.show_all),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
@@ -462,14 +529,14 @@ private fun HeroSection(
         )
         val isCurrentItem = shelf.items.playingItemMatcher(currentSong)
         // Measured rather than taken as a share of the parent, because the card
-        // has a ceiling as well as a fraction — see [heroCardWidth]. A fixed
+        // has a ceiling as well as a fraction — see [heroCardWidthIos]. A fixed
         // width is also the only one of the two the aspect ratio below can turn
         // into a height, so the card keeps its shape however it was arrived at.
         BoxWithConstraints {
-            val cardWidth = heroCardWidth(maxWidth)
+            val cardWidth = heroCardWidthIos(maxWidth)
             ShelfRow(
-                contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                contentPadding = PaddingValues(horizontal = HOME_GUTTER),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(shelf.items) { item ->
                     AppleMusicHeroCard(
@@ -504,18 +571,26 @@ private fun CardSection(
             onShowAll = onShowAll?.let { showAll -> { showAll(shelf) } },
         )
         val isCurrentItem = shelf.items.playingItemMatcher(currentSong)
-        ShelfRow(
-            contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            items(shelf.items) { item ->
-                ShelfCard(
-                    item = item,
-                    onClick = { onItemClick(item) },
-                    onLongPress = onItemLongPress?.let { { it(item) } },
-                    isCurrent = isCurrentItem(item),
-                    isPlaying = isCurrentItem(item) && isPlaying,
-                )
+        // Measured rather than fixed, because the card has a ceiling as well
+        // as a fraction — the same shape as the hero width above, so the row
+        // keeps its rhythm however wide the screen is.
+        BoxWithConstraints {
+            val shelfCardWidth = shelfCardWidthIos(maxWidth)
+            ShelfRow(
+                contentPadding = PaddingValues(horizontal = HOME_GUTTER),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items(shelf.items) { item ->
+                    ShelfCard(
+                        item = item,
+                        onClick = { onItemClick(item) },
+                        onLongPress = onItemLongPress?.let { { it(item) } },
+                        modifier = Modifier.width(shelfCardWidth),
+                        artworkCorner = SHELF_CARD_CORNER_IOS,
+                        isCurrent = isCurrentItem(item),
+                        isPlaying = isCurrentItem(item) && isPlaying,
+                    )
+                }
             }
         }
     }
@@ -534,9 +609,8 @@ private fun AppleMusicHeroCard(
 ) {
     Box(
         modifier = modifier
-            .aspectRatio(HERO_CARD_RATIO)
-            .clip(RoundedCornerShape(18.dp))
-            .thumbnailBorder(RoundedCornerShape(18.dp))
+            .aspectRatio(HERO_CARD_RATIO_IOS)
+            .clip(RoundedCornerShape(HERO_CARD_CORNER_IOS))
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress),
@@ -548,33 +622,50 @@ private fun AppleMusicHeroCard(
             modifier = Modifier.fillMaxSize(),
         )
         if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
+        // The caption sits on an opaque-enough scrim: a short fade above a
+        // solid band, so no artwork text can show through behind the title
+        // or the artist list. A gradient alone stays translucent where the
+        // title sits — its top is transparent — which let artwork text read
+        // through the caption. The fade runs out over 40dp, so the band's
+        // top edge never reads as a hard line.
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .align(Alignment.BottomStart)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color.Transparent, Color.Black.copy(alpha = 0.78f)),
-                    ),
-                )
-                .padding(start = 16.dp, end = 16.dp, top = 34.dp, bottom = 14.dp),
+                .align(Alignment.BottomStart),
         ) {
-            Text(
-                text = item.title,
-                style = MaterialTheme.typography.titleLarge,
-                color = if (isCurrent) PlayingAccent else Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(SCRIM_FADE_HEIGHT)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color.Transparent, Color.Black.copy(alpha = HERO_SCRIM_ALPHA)),
+                        ),
+                    ),
             )
-            if (item.subtitle.isNotBlank()) {
-                val displaySubtitle = localizeCardSubtitle(item.subtitle)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color.Black.copy(alpha = HERO_SCRIM_ALPHA))
+                    .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 14.dp),
+            ) {
                 Text(
-                    text = displaySubtitle,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.72f),
-                    maxLines = 2,
+                    text = item.title,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = if (isCurrent) PlayingAccent else Color.White,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (item.subtitle.isNotBlank()) {
+                    val displaySubtitle = localizeCardSubtitle(item.subtitle)
+                    Text(
+                        text = displaySubtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White.copy(alpha = 0.72f),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }

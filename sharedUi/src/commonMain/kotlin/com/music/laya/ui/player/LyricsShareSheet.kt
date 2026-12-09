@@ -20,7 +20,7 @@ import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.PhoneIphone
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
+import com.music.laya.ui.theme.LayaSwitch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -216,7 +216,7 @@ fun LyricsShareSheetContent(
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f),
                 )
-                Switch(checked = showLogo, onCheckedChange = null)
+                LayaSwitch(checked = showLogo, onCheckedChange = null)
             }
 
             if (failed) {

@@ -6,6 +6,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -87,11 +88,25 @@ private fun Typography.withFamily(family: FontFamily) = Typography(
 fun LayaTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     systemFont: Boolean = false,
+    /**
+     * The switch tint the running platform provides, or null where it
+     * provides none. iOS passes [IosSwitchGreen]; Android/desktop pass
+     * nothing, so [LocalSwitchTint] reads its null default there and
+     * switches keep the Material defaults. A provider rather than a
+     * second theme primary: the primary is shared by buttons,
+     * selection states, cursors and glows, and turning all of those
+     * green would not be a switch fix.
+     */
+    switchTint: Color? = null,
     content: @Composable () -> Unit,
 ) {
     MaterialTheme(
         colorScheme = if (darkTheme) DarkColors else LightColors,
         typography = if (systemFont) SystemTypography else remember(SFProDisplay) { LayaScale.withFamily(SFProDisplay) },
-        content = content,
+        content = {
+            CompositionLocalProvider(LocalSwitchTint provides switchTint) {
+                content()
+            }
+        },
     )
 }

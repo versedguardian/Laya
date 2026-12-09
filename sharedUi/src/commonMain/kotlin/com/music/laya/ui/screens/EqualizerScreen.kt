@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -151,8 +153,10 @@ fun EqualizerScreen(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .then(if (LocalIosSettingsStyle.current) Modifier.fillMaxHeight() else Modifier)
             .verticalScroll(rememberScrollState())
-            .padding(contentPadding),
+            .padding(contentPadding)
+            .background(settingsPageBackground()),
     ) {
                 // iOS only: the large title, as the other pushed settings pages draw
         // one (Sources, Lyrics sources). Same metrics as theirs: 20 dp
@@ -179,10 +183,7 @@ SettingsGroup(
                             haptics.play(if (it) Haptic.ToggleOn else Haptic.ToggleOff)
                             AppSettings.setEqualizerEnabled(it)
                         },
-                        colors = SwitchDefaults.colors(
-                            checkedTrackColor = MaterialTheme.colorScheme.primary,
-                            checkedBorderColor = MaterialTheme.colorScheme.primary,
-                        ),
+                        colors = settingsSwitchColors(),
                     )
                 },
                 onClick = {
@@ -332,7 +333,11 @@ SettingsGroup(
     if (pickingPreset) {
         ModalBottomSheet(
             onDismissRequest = { pickingPreset = false },
-            containerColor = MaterialTheme.colorScheme.background,
+            containerColor = if (LocalIosSettingsStyle.current) {
+                settingsCardBackground()
+            } else {
+                MaterialTheme.colorScheme.background
+            },
         ) {
             PresetSheet(
                 selected = preset,
@@ -883,7 +888,7 @@ private fun PresetSheet(selected: EqualizerPreset, onSelect: (EqualizerPreset) -
         )
         HorizontalDivider(
             thickness = 0.5.dp,
-            color = MaterialTheme.colorScheme.outline,
+            color = settingsSeparatorColor(),
         )
         // Sixteen curves is taller than the sheet on most phones, and laid
         // out straight the ones past the fold were simply unreachable. The
@@ -909,12 +914,15 @@ private fun PresetSheet(selected: EqualizerPreset, onSelect: (EqualizerPreset) -
                             haptics.play(Haptic.Select)
                             onSelect(preset)
                         }
-                        .padding(horizontal = 22.dp, vertical = 14.dp),
+                        .padding(
+                            horizontal = 22.dp,
+                            vertical = if (LocalIosSettingsStyle.current) 11.dp else 14.dp,
+                        ),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
                         text = preset.localizedLabel(),
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = settingsBodyStyle(),
                         color = MaterialTheme.colorScheme.onBackground,
                         modifier = Modifier.weight(1f),
                     )

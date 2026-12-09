@@ -70,9 +70,9 @@ private fun PickRow(label: String, onClick: () -> Unit) = ListItem(
     modifier = Modifier.clickable(onClick = onClick),
 )
 
-/** A sheet's title, as the native sheets draw it. */
+/** A sheet's title, as the native sheets draw it. Shared with the local-playlist sheets, so the menu's sheets and the playlist sheets carry the same title. */
 @Composable
-private fun SheetTitle(title: String) {
+internal fun SheetTitle(title: String) {
     Text(
         text = title,
         style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),

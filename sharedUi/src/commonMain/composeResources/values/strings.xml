@@ -1005,4 +1005,11 @@
     <string name="create_station">Create Station</string>
     <string name="go_to">Go to</string>
     <string name="listen_together_scan_qr_join">Scan the QR code to join automatically</string>
+    <string name="download_queued">Queued</string>
+    <string name="download_downloading">Downloading</string>
+    <string name="download">Download</string>
+    <string name="download_saved">Saved to Downloads</string>
+    <string name="delete">Delete</string>
+    <string name="cast_stop_casting">Stop casting</string>
+    <string name="ok">OK</string>
 </resources>

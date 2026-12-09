@@ -99,6 +99,13 @@ private const val MAX_AUTOPLAY = 10
 private const val SUBSTITUTE_TIMEOUT_MS = 20_000L
 /** Android's UPGRADE_MIN_REMAINING_MS: an upgrade this close to the end is not worth the swap. */
 private const val UPGRADE_MIN_REMAINING_MS = 20_000L
+/**
+ * How long [IosPlayer.justUpgraded] stays set. Mirrors the shared
+ * player's REVERT_CUE_MS: the cue hides itself after this long, and
+ * the flag clears with it, so reopening the player later in the same
+ * track does not re-teach a change that already happened.
+ */
+private const val JUST_UPGRADED_MS = 2_600L
 /** Android's DirectSourceGate.WINDOW_MS: how far ahead of a transition the next track may be resolved. */
 private const val DIRECT_WINDOW_MS = 25_000L
 /** Android's DirectSourceGate.LOOKUP_TIMEOUT_MS: how long a start waits on the sources before YouTube. */
@@ -174,6 +181,38 @@ class IosPlayer(private val engine: AudioEngine, private val scope: CoroutineSco
     val position = PlaybackPosition()
     /** The track playing comes from a source ranked above YouTube (the player menu offers "Revert to original"). */
     var playingFromSource by mutableStateOf(false); private set
+    /**
+     * The playing track moved onto a source copy mid-playback — an
+     * automatic late swap, a hand-asked upgrade, or a version switch
+     * that landed on a source copy — rather than starting on one. The
+     * player's revert cue ("the menu now contains a way back") is only
+     * true at that moment: a track source-played from the first note
+     * never changed, so there is nothing to announce. Cleared with the
+     * cue itself (see [JUST_UPGRADED_MS]) and on every track change,
+     * revert, and move back to YouTube.
+     */
+    var justUpgraded by mutableStateOf(false); private set
+    private var justUpgradedJob: Job? = null
+
+    /**
+     * Records a mid-playback move onto (or off) a source copy.
+     * [wasFromSource] is [playingFromSource] before the swap; the flag
+     * is set only on a false → true transition — the one moment the
+     * revert row newly appears in the menu — and cleared on any other
+     * outcome, so a track that started on a source never raises it.
+     */
+    private fun markSourceTransition(wasFromSource: Boolean) {
+        justUpgradedJob?.cancel()
+        if (!wasFromSource && playingFromSource) {
+            justUpgraded = true
+            justUpgradedJob = scope.launch {
+                delay(JUST_UPGRADED_MS)
+                justUpgraded = false
+            }
+        } else {
+            justUpgraded = false
+        }
+    }
     /** A hand-asked "Upgrade quality" lookup is running (the menu row waits). */
     var upgrading by mutableStateOf(false); private set
 
@@ -958,7 +997,9 @@ class IosPlayer(private val engine: AudioEngine, private val scope: CoroutineSco
         if (durationMs - position.positionMs < UPGRADE_MIN_REMAINING_MS) return null
         val opened = withContext(ioDispatcher) { fromSource(better) }
         if (this.song?.videoId != song.videoId) return null
+        val wasFromSource = playingFromSource
         hand(song, opened, next = false, swap = true) // the engine crossfades it in at the position it has reached
+        markSourceTransition(wasFromSource)
         preResolveNext() // the swap dropped the engine's queued item
         return opened
     }
@@ -1002,7 +1043,9 @@ class IosPlayer(private val engine: AudioEngine, private val scope: CoroutineSco
                 if (song?.videoId != s.videoId || index != at) return@launch onDone(false)
                 PlaybackTracker.onVersionSwapped(s, swapped)
                 queue = queue.toMutableList().also { it[at] = swapped }
+                val wasFromSource = playingFromSource
                 hand(swapped, o, next = false, swap = true)
+                markSourceTransition(wasFromSource)
                 announce()
                 preResolveNext() // the swap dropped the engine's queued item
                 IosPlayerStore.saveQueue(queue, index)
@@ -1037,7 +1080,9 @@ class IosPlayer(private val engine: AudioEngine, private val scope: CoroutineSco
                 val o = withContext(ioDispatcher) { youtube(id) }
                 if (song?.videoId != s.videoId) return@launch
                 NerdStats.clearDeclared(s.videoId)
+                val wasFromSource = playingFromSource
                 hand(s, o, next = false, swap = true)
+                markSourceTransition(wasFromSource)
                 preResolveNext()
             }.onFailure {
                 if (it is kotlinx.coroutines.CancellationException) return@onFailure
@@ -1078,7 +1123,9 @@ class IosPlayer(private val engine: AudioEngine, private val scope: CoroutineSco
                 }
                 val o = withContext(ioDispatcher) { fromSource(better) }
                 if (song?.videoId != s.videoId) return@launch
+                val wasFromSource = playingFromSource
                 hand(s, o, next = false, swap = true)
+                markSourceTransition(wasFromSource)
                 preResolveNext()
             } finally { upgrading = false; NerdStats.onLosslessRaceEnd(s.videoId) }
         }
@@ -1093,6 +1140,10 @@ class IosPlayer(private val engine: AudioEngine, private val scope: CoroutineSco
         transitionAtMs = -1
         // A track starting: what the last one's versions were playing is no longer wanted.
         versionOpened.clear()
+        // The last track's mid-playback upgrade is not this one's: the
+        // cue must not fire for a track that starts on a source.
+        justUpgradedJob?.cancel()
+        justUpgraded = false
         val song = queue.getOrNull(i) ?: return
         ListeningRecorder.onStopped() // as PlaybackService on a transition: repeat-one's second pass must not continue the first
         // YouTube history: close the outgoing play. A retry of the same track mid-way (recover) is not a new play.

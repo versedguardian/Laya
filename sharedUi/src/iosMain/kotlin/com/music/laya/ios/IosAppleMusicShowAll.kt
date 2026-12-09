@@ -30,13 +30,15 @@ import com.music.laya.sharedui.resources.saved_to_youtube_music
 import com.music.laya.sharedui.resources.show_all_empty
 import com.music.laya.ui.AppUi
 import com.music.laya.ui.components.LIBRARY_GRID_SPACING
-import com.music.laya.ui.components.PAGE_GUTTER
 import com.music.laya.ui.components.libraryGrid
 import com.music.laya.ui.icons.LayaIcons
 import com.music.laya.ui.screens.NewShelfCard
 import com.music.laya.ui.screens.ShelfCard
 import com.music.laya.ui.screens.localizeShelfTitle
 import org.jetbrains.compose.resources.stringResource
+
+/** The inset every Show All content edge sits at on iOS, measured from the reference (20 pt). The shared `PAGE_GUTTER` stays 16 dp; this file's edges use the iOS-local value. */
+private val SHOW_ALL_GUTTER = 20.dp
 
 /**
  * A shelf's full list on iOS: the large title, then the same cards the
@@ -74,14 +76,14 @@ internal fun IosAppleMusicShowAllScreen(
     val librarySort by AppUi.host.librarySort.collectAsStateWithLifecycle()
     val sortedShelf = shelf.pinnedFirstForShowAll(pinnedPlaylists).sortedForShowAll(librarySort)
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val grid = libraryGrid(maxWidth - PAGE_GUTTER * 2)
+        val grid = libraryGrid(maxWidth - SHOW_ALL_GUTTER * 2)
         LazyVerticalGrid(
             columns = GridCells.Fixed(grid.columns),
             state = gridState,
             contentPadding = contentPadding,
             horizontalArrangement = Arrangement.spacedBy(LIBRARY_GRID_SPACING),
             verticalArrangement = Arrangement.spacedBy(20.dp),
-            modifier = Modifier.padding(horizontal = PAGE_GUTTER),
+            modifier = Modifier.padding(horizontal = SHOW_ALL_GUTTER),
         ) {
             item(key = "title", span = { GridItemSpan(maxLineSpan) }) {
                 Text(

@@ -49,6 +49,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
@@ -66,6 +67,9 @@ import com.music.laya.data.stats.ArtistFacts
 import com.music.laya.data.stats.ReplayPeriod
 import com.music.laya.data.stats.ReplaySummary
 import com.music.laya.ui.components.PAGE_GUTTER
+import com.music.laya.ui.screens.LocalIosSettingsStyle
+import com.music.laya.ui.screens.settingsBodyStyle
+import com.music.laya.ui.screens.settingsSecondaryStyle
 import com.music.laya.ui.icons.LayaIcons
 import com.music.laya.ui.player.MeshGradientBackground
 import com.music.laya.ui.player.rememberArtworkColors
@@ -112,6 +116,12 @@ fun ReplayScreen(
     onOpenAlbum: (String?, String, String?, String?) -> Unit,
     onShare: () -> Unit,
     contentPadding: PaddingValues,
+    /**
+     * The page's side margin. The feature's own 20 dp; iOS passes the
+     * 16 dp Apple-matched gutter every other refactored screen uses.
+     * Android/desktop keep the default.
+     */
+    gutter: Dp = PAGE_GUTTER + 4.dp,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     landingPage: ReplayStoryPage = ReplayStoryPage.INTRO,
@@ -177,7 +187,7 @@ fun ReplayScreen(
             modifier = Modifier.fillMaxSize(),
             contentPadding = contentPadding,
         ) {
-            item("heading") { Heading(state, onPeriodChange, dark) }
+            item("heading") { Heading(state, onPeriodChange, dark, gutter) }
 
             when {
                 state.loading && summary == null -> item("loading") {
@@ -193,10 +203,11 @@ fun ReplayScreen(
                             holder = holder,
                             memberSince = state.memberSince,
                             onCardClick = onOpenStory,
+                            contentPadding = PaddingValues(horizontal = gutter),
                         )
                     }
                     item("open") {
-                        ReplayActionRow(LayaIcons.Play, stringResource(Res.string.play_your_replay), dark) {
+                        ReplayActionRow(LayaIcons.Play, stringResource(Res.string.play_your_replay), dark, gutter) {
                             onOpenStory(ReplayStoryPage.INTRO)
                         }
                     }
@@ -206,6 +217,7 @@ fun ReplayScreen(
                         title = topSongs,
                         rows = summary.songRows(CHART_LENGTH),
                         dark = dark,
+                        gutter = gutter,
                         onClick = { index ->
                             summary.songs.getOrNull(index)?.let { onPlaySong(it.song) }
                         },
@@ -215,6 +227,7 @@ fun ReplayScreen(
                         title = topArtists,
                         rows = summary.artistRows(CHART_LENGTH),
                         dark = dark,
+                        gutter = gutter,
                         circular = true,
                         onClick = { index ->
                             val artist = summary.artists.getOrNull(index) ?: return@chart
@@ -226,6 +239,7 @@ fun ReplayScreen(
                         title = topAlbums,
                         rows = summary.albumRows(CHART_LENGTH),
                         dark = dark,
+                        gutter = gutter,
                         onClick = { index ->
                             val album = summary.albums.getOrNull(index) ?: return@chart
                             onOpenAlbum(album.browseId, album.title, album.subtitle, album.artworkUrl)
@@ -237,6 +251,7 @@ fun ReplayScreen(
                             title = topGenres,
                             rows = summary.genreRows(CHART_LENGTH),
                             dark = dark,
+                            gutter = gutter,
                             onClick = {},
                         )
                     } else if (ArtistFacts.genresAvailable) {
@@ -244,17 +259,18 @@ fun ReplayScreen(
                             Note(
                                 text = stringResource(Res.string.genres_pending),
                                 dark = dark,
-                                modifier = Modifier.padding(horizontal = PAGE_GUTTER + 4.dp),
+                                modifier = Modifier.padding(horizontal = gutter),
                             )
                         }
                     }
 
-                    item("habits") { Habits(summary, dark) }
+                    item("habits") { Habits(summary, dark, gutter) }
                     item("share") {
                         ReplayActionRow(
                             Icons.Rounded.IosShare,
                             stringResource(Res.string.share_my_replay),
                             dark,
+                            gutter,
                             onShare,
                         )
                     }
@@ -268,14 +284,14 @@ fun ReplayScreen(
 // ── Heading ─────────────────────────────────────────────────────────────────
 
 @Composable
-private fun Heading(state: ReplayState, onPeriodChange: (ReplayPeriod) -> Unit, dark: Boolean) {
+private fun Heading(state: ReplayState, onPeriodChange: (ReplayPeriod) -> Unit, dark: Boolean, gutter: Dp) {
     val textColor = if (dark) Color.White else Color.Black
-    Column(Modifier.padding(horizontal = PAGE_GUTTER + 4.dp)) {
+    Column(Modifier.padding(horizontal = gutter)) {
         Spacer(Modifier.height(48.dp))
         Text(
             text = stringResource(Res.string.replay),
             style = MaterialTheme.typography.displayLarge,
-            fontWeight = FontWeight.W800,
+            fontWeight = if (LocalIosSettingsStyle.current) FontWeight.W700 else FontWeight.W800,
             color = textColor,
         )
         Text(
@@ -306,9 +322,9 @@ private fun PeriodPicker(selected: ReplayPeriod, onSelect: (ReplayPeriod) -> Uni
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(if (LocalIosSettingsStyle.current) 9.dp else 12.dp))
             .background(textColor.copy(alpha = 0.10f))
-            .padding(3.dp),
+            .padding(if (LocalIosSettingsStyle.current) 2.dp else 3.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         ReplayPeriod.entries.forEach { period ->
@@ -320,18 +336,25 @@ private fun PeriodPicker(selected: ReplayPeriod, onSelect: (ReplayPeriod) -> Uni
             )
             Text(
                 text = period.localizedTab(),
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.W700,
+                style = if (LocalIosSettingsStyle.current) {
+                    MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp, lineHeight = 18.sp)
+                } else {
+                    MaterialTheme.typography.labelMedium
+                },
+                fontWeight = if (LocalIosSettingsStyle.current) FontWeight.W600 else FontWeight.W700,
                 color = if (active) if (dark) Color.Black else Color.White else textColor.copy(alpha = 0.75f),
                 textAlign = TextAlign.Center,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(if (LocalIosSettingsStyle.current) 7.dp else 10.dp))
                     .background(background)
                     .clickable { onSelect(period) }
-                    .padding(horizontal = 6.dp, vertical = 8.dp),
+                    .padding(
+                        horizontal = 6.dp,
+                        vertical = if (LocalIosSettingsStyle.current) 5.dp else 8.dp,
+                    ),
             )
         }
     }
@@ -354,7 +377,7 @@ internal fun ReplayCardRow(
     memberSince: String?,
     onCardClick: (ReplayStoryPage) -> Unit,
     modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(horizontal = PAGE_GUTTER + 4.dp),
+    contentPadding: PaddingValues = PaddingValues(horizontal = PAGE_GUTTER),
 ) {
     val rowState = rememberLazyListState()
     LazyRow(
@@ -405,16 +428,19 @@ private fun replayChartIndex(summary: ReplaySummary, page: ReplayStoryPage): Int
  * it was the loudest thing there and read like one.
  */
 @Composable
-private fun ReplayActionRow(icon: ImageVector, label: String, dark: Boolean, onClick: () -> Unit) {
+private fun ReplayActionRow(icon: ImageVector, label: String, dark: Boolean, gutter: Dp, onClick: () -> Unit) {
     val textColor = if (dark) Color.White else Color.Black
     Row(
         Modifier
-            .padding(horizontal = PAGE_GUTTER + 4.dp, vertical = 18.dp)
+            .padding(horizontal = gutter, vertical = 18.dp)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(if (LocalIosSettingsStyle.current) 10.dp else 14.dp))
             .background(textColor.copy(alpha = 0.12f))
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(
+                horizontal = 16.dp,
+                vertical = if (LocalIosSettingsStyle.current) 11.dp else 14.dp,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
@@ -426,7 +452,11 @@ private fun ReplayActionRow(icon: ImageVector, label: String, dark: Boolean, onC
         Spacer(Modifier.width(12.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.titleMedium,
+            style = if (LocalIosSettingsStyle.current) {
+                settingsBodyStyle().copy(fontWeight = FontWeight.W600)
+            } else {
+                MaterialTheme.typography.titleMedium
+            },
             color = textColor,
             modifier = Modifier.weight(1f),
         )
@@ -434,7 +464,7 @@ private fun ReplayActionRow(icon: ImageVector, label: String, dark: Boolean, onC
             imageVector = LayaIcons.ChevronRight,
             contentDescription = null,
             tint = textColor.copy(alpha = 0.5f),
-            modifier = Modifier.size(16.dp),
+            modifier = Modifier.size(if (LocalIosSettingsStyle.current) 14.dp else 16.dp),
         )
     }
 }
@@ -446,28 +476,29 @@ private fun LazyListScope.chart(
     title: String,
     rows: List<ReplayRow>,
     dark: Boolean,
+    gutter: Dp,
     onClick: (Int) -> Unit,
     circular: Boolean = false,
 ) {
     if (rows.isEmpty()) return
-    item("$key-title") { SectionTitle(title, dark) }
+    item("$key-title") { SectionTitle(title, dark, gutter) }
     items(rows, key = { "$key-${it.key}" }) { row ->
-        ReplayChartRow(row, circular, dark) { onClick(row.rank - 1) }
+        ReplayChartRow(row, circular, dark, gutter) { onClick(row.rank - 1) }
     }
     item("$key-gap") { Spacer(Modifier.height(20.dp)) }
 }
 
 @Composable
-private fun SectionTitle(text: String, dark: Boolean) {
+private fun SectionTitle(text: String, dark: Boolean, gutter: Dp) {
     val textColor = if (dark) Color.White else Color.Black
     Text(
         text = text,
         style = MaterialTheme.typography.headlineMedium,
-        fontWeight = FontWeight.W800,
+        fontWeight = if (LocalIosSettingsStyle.current) FontWeight.W700 else FontWeight.W800,
         color = textColor,
         modifier = Modifier.padding(
-            start = PAGE_GUTTER + 4.dp,
-            end = PAGE_GUTTER + 4.dp,
+            start = gutter,
+            end = gutter,
             top = 8.dp,
             bottom = 10.dp,
         ),
@@ -475,7 +506,7 @@ private fun SectionTitle(text: String, dark: Boolean) {
 }
 
 @Composable
-private fun ReplayChartRow(row: ReplayRow, circular: Boolean, dark: Boolean, onClick: () -> Unit) {
+private fun ReplayChartRow(row: ReplayRow, circular: Boolean, dark: Boolean, gutter: Dp, onClick: () -> Unit) {
     val textColor = if (dark) Color.White else Color.Black
     val textVariant = if (dark) Color.White.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.55f)
     val shape = if (circular) CircleShape else RoundedCornerShape(6.dp)
@@ -483,10 +514,10 @@ private fun ReplayChartRow(row: ReplayRow, circular: Boolean, dark: Boolean, onC
         Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(horizontal = PAGE_GUTTER + 4.dp, vertical = 7.dp),
+            .padding(horizontal = gutter, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RankBadge(row.rank, AccentRed)
+        RankBadge(row.rank, AccentRed, dark)
         if (row.artworkUrl != null) {
             AsyncImage(
                 model = row.artworkUrl.artworkAt(ROW_ART_PX),
@@ -501,7 +532,7 @@ private fun ReplayChartRow(row: ReplayRow, circular: Boolean, dark: Boolean, onC
         Column(Modifier.weight(1f)) {
             Text(
                 text = row.title,
-                style = MaterialTheme.typography.bodyLarge,
+                style = settingsBodyStyle(),
                 fontWeight = FontWeight.W600,
                 color = textColor,
                 maxLines = 1,
@@ -510,7 +541,7 @@ private fun ReplayChartRow(row: ReplayRow, circular: Boolean, dark: Boolean, onC
             Text(
                 text = listOfNotNull(row.subtitle, formatListening(row.ms))
                     .joinToString(" · "),
-                style = MaterialTheme.typography.bodyMedium,
+                style = settingsSecondaryStyle(),
                 color = textVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -529,8 +560,8 @@ private fun ReplayChartRow(row: ReplayRow, circular: Boolean, dark: Boolean, onC
 // ── Tail ────────────────────────────────────────────────────────────────────
 
 @Composable
-private fun Habits(summary: ReplaySummary, dark: Boolean) {
-    Column(Modifier.padding(horizontal = PAGE_GUTTER + 4.dp)) {
+private fun Habits(summary: ReplaySummary, dark: Boolean, gutter: Dp) {
+    Column(Modifier.padding(horizontal = gutter)) {
         SectionTitleInline(stringResource(Res.string.listening_shape), dark)
         Spacer(Modifier.height(4.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -562,7 +593,7 @@ private fun SectionTitleInline(text: String, dark: Boolean) {
     Text(
         text = text,
         style = MaterialTheme.typography.headlineMedium,
-        fontWeight = FontWeight.W800,
+        fontWeight = if (LocalIosSettingsStyle.current) FontWeight.W700 else FontWeight.W800,
         color = textColor,
         modifier = Modifier.padding(top = 8.dp, bottom = 10.dp),
     )
@@ -573,7 +604,7 @@ private fun StatTile(label: String, value: String, dark: Boolean, modifier: Modi
     val textColor = if (dark) Color.White else Color.Black
     Column(
         modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(if (LocalIosSettingsStyle.current) 10.dp else 14.dp))
             .background(textColor.copy(alpha = 0.09f))
             .padding(vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -581,7 +612,7 @@ private fun StatTile(label: String, value: String, dark: Boolean, modifier: Modi
         Text(
             text = value,
             style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.W800,
+            fontWeight = if (LocalIosSettingsStyle.current) FontWeight.W700 else FontWeight.W800,
             color = textColor,
         )
         Text(

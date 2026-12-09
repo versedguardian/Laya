@@ -1,5 +1,6 @@
 package com.music.laya.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -85,7 +86,7 @@ fun SpotifyLibraryScreen(
     }
 
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().background(settingsPageBackground()),
         contentPadding = contentPadding,
     ) {
         item {
@@ -112,12 +113,18 @@ fun SpotifyLibraryScreen(
                 Column(Modifier.padding(horizontal = 20.dp)) {
                     Text(
                         text = stringResource(Res.string.spotify_connect_subtitle),
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = settingsBodyStyle(),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(16.dp))
-                    Button(onClick = onOpenLogin) {
-                        Text(stringResource(Res.string.spotify_sign_in))
+                    Button(
+                        onClick = onOpenLogin,
+                        modifier = Modifier.height(prominentButtonHeight(40.dp)),
+                    ) {
+                        Text(
+                            stringResource(Res.string.spotify_sign_in),
+                            style = prominentButtonLabelStyle(),
+                        )
                     }
                 }
             }
@@ -125,7 +132,13 @@ fun SpotifyLibraryScreen(
             if (loading) {
                 item {
                     Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
+                        CircularProgressIndicator(
+                            color = if (LocalIosSettingsStyle.current) {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            } else {
+                                MaterialTheme.colorScheme.primary
+                            },
+                        )
                     }
                 }
             }
@@ -151,7 +164,11 @@ fun SpotifyLibraryScreen(
                     HorizontalDivider(
                         modifier = Modifier.padding(start = ROW_DIVIDER_INSET),
                         thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                        color = if (LocalIosSettingsStyle.current) {
+                            settingsSeparatorColor()
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                        },
                     )
                 }
             }
@@ -183,7 +200,7 @@ private fun SpotifyPlaylistRow(
         Column(Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyLarge,
+                style = settingsBodyStyle(),
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -191,7 +208,7 @@ private fun SpotifyPlaylistRow(
             if (subtitle.isNotBlank()) {
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = settingsSecondaryStyle(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

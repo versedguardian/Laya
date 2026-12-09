@@ -5,13 +5,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -95,19 +90,13 @@ internal fun IosInviteSheet(
             )
         }
         Spacer(Modifier.height(16.dp))
-        Button(
+        AppleButton(
             onClick = onShareLink,
-            shape = RoundedCornerShape(percent = 50),
+            label = stringResource(Res.string.listen_together_share_link),
             modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) {
-            Icon(Icons.Rounded.Link, contentDescription = null, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = stringResource(Res.string.listen_together_share_link),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
+            icon = Icons.Rounded.Link,
+            style = AppleButtonStyle.Primary,
+        )
         Spacer(Modifier.height(16.dp))
     }
 }

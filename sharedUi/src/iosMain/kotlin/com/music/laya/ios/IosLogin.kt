@@ -1,6 +1,8 @@
 package com.music.laya.ios
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,6 +26,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.UIKitView
 import com.music.laya.auth.normalizeDataSyncId
@@ -132,9 +135,15 @@ internal fun IosLoginScreen(onClose: () -> Unit) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, stringResource(Res.string.close)) }
+                IconButton(
+                    onClick = onClose,
+                    modifier = Modifier.background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f), CircleShape),
+                ) { Icon(Icons.Rounded.Close, stringResource(Res.string.close)) }
                 Column(Modifier.weight(1f)) {
-                    Text(stringResource(Res.string.sign_in_youtube_music), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        stringResource(Res.string.sign_in_youtube_music),
+                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+                    )
                     if (pageReady) {
                         Text(
                             stringResource(if (failed) Res.string.profile_unavailable else Res.string.switch_profile_hint),

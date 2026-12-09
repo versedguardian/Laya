@@ -45,14 +45,15 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.music.laya.data.YtMusicRepository
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.music.laya.data.model.Account
 import com.music.laya.data.model.SPOTIFY_MISSING_PREFIX
 import com.music.laya.data.model.SPOTIFY_PENDING_PREFIX
@@ -121,10 +122,18 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.music.laya.sharedui.resources.create_station
+import com.music.laya.sharedui.resources.delete
+import com.music.laya.sharedui.resources.download
+import com.music.laya.sharedui.resources.download_downloading
+import com.music.laya.sharedui.resources.download_queued
+import com.music.laya.sharedui.resources.download_saved
+import com.music.laya.sharedui.resources.retry
 import com.music.laya.sharedui.resources.go_to
 
 /** A pushed page: an album / artist / playlist, or a mood / genre's playlists. */
@@ -246,6 +255,64 @@ internal suspend fun loadMood(item: MoodGenre): UiState<List<HomeShelf>> =
         { UiState.Error(friendly(it)) },
     )
 
+/**
+ * One menu row, as the native menu draws it: 44 dp tall, a 20 dp icon,
+ * a 17 pt label, and a rounded fill while pressed — the native menu
+ * highlights the row, it does not ripple. The label sits 16 dp in from
+ * the card edge with a 14 dp icon-to-label gap, as the reference menu
+ * measures, so it lands at 50 dp. [onDismiss] dismisses the menu before
+ * the action; null keeps the menu open, which is what the download row
+ * and the "Go to" toggle need.
+ */
+@Composable
+private fun MenuRow(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    iconTint: Color = MaterialTheme.colorScheme.onSurface,
+    labelColor: Color = MaterialTheme.colorScheme.onSurface,
+    trailingContent: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true,
+    maxLines: Int = 1,
+    onDismiss: (() -> Unit)? = null,
+) {
+    val pressSource = remember { MutableInteractionSource() }
+    val isPressed by pressSource.collectIsPressedAsState()
+    Row(
+        modifier
+            .fillMaxWidth()
+            .padding(horizontal = 6.dp)
+            .background(
+                if (isPressed) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f) else Color.Transparent,
+                RoundedCornerShape(10.dp),
+            )
+            .clickable(
+                interactionSource = pressSource,
+                indication = null,
+                role = Role.Button,
+                enabled = enabled,
+                onClick = { onDismiss?.invoke(); onClick() },
+            )
+            .heightIn(min = 44.dp)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = iconTint, modifier = Modifier.size(20.dp))
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, lineHeight = 22.sp),
+            color = labelColor,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(start = 14.dp),
+        )
+        if (trailingContent != null) {
+            Box(Modifier.padding(start = 8.dp)) { trailingContent() }
+        }
+    }
+}
+
 /** Long-press menu. Like needs sign-in. The Download row carries a download's whole life, as Android's DownloadRow. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -283,31 +350,43 @@ internal fun IosSongMenu(
     onCreateStation: (() -> Unit)? = null,
 ) {
     @Composable
-    fun Action(icon: ImageVector, label: String, onClick: () -> Unit) = ListItem(
-        headlineContent = { Text(label) },
-        leadingContent = { Icon(icon, null) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.clickable { onDismiss(); onClick() },
+    fun Action(icon: ImageVector, label: String, onClick: () -> Unit, enabled: Boolean = true) = MenuRow(
+        icon = icon,
+        label = label,
+        onClick = onClick,
+        enabled = enabled,
+        onDismiss = onDismiss,
     )
     /** A destructive row, last in the menu and in red, as the native menu draws one. */
     @Composable
-    fun DestructiveAction(icon: ImageVector, label: String, onClick: () -> Unit) = ListItem(
-        headlineContent = { Text(label, color = MaterialTheme.colorScheme.error) },
-        leadingContent = { Icon(icon, null, tint = MaterialTheme.colorScheme.error) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.clickable { onDismiss(); onClick() },
+    fun DestructiveAction(icon: ImageVector, label: String, onClick: () -> Unit) = MenuRow(
+        icon = icon,
+        label = label,
+        onClick = onClick,
+        iconTint = MaterialTheme.colorScheme.error,
+        labelColor = MaterialTheme.colorScheme.error,
+        onDismiss = onDismiss,
     )
     /** One top-row action: icon above a short label, as the reference menu's medium layout. */
     @Composable
-    fun TopAction(icon: ImageVector, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) =
+    fun TopAction(icon: ImageVector, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+        val pressSource = remember { MutableInteractionSource() }
+        val isPressed by pressSource.collectIsPressedAsState()
         Column(
-            modifier.clickable(onClick = onClick).padding(vertical = 8.dp),
+            modifier
+                .background(
+                    if (isPressed) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f) else Color.Transparent,
+                    RoundedCornerShape(10.dp),
+                )
+                .clickable(interactionSource = pressSource, indication = null, role = Role.Button, onClick = onClick)
+                .padding(vertical = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Icon(icon, null, modifier = Modifier.size(24.dp))
+            Icon(icon, null, modifier = Modifier.size(20.dp))
             Spacer(Modifier.height(4.dp))
             Text(label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, maxLines = 1)
         }
+    }
     // One level of submenu, as the reference menu's "Go to": the row stays
     // put and the destinations open beneath it (patch 20).
     var goToExpanded by remember { mutableStateOf(false) }
@@ -335,7 +414,7 @@ internal fun IosSongMenu(
                     .fillMaxWidth(0.78f)
                     .widthIn(max = 340.dp)
                     .heightIn(max = maxHeight)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(28.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(22.dp))
                     .verticalScroll(rememberScrollState())
                     .padding(vertical = 8.dp),
             ) {
@@ -388,9 +467,10 @@ internal fun IosSongMenu(
             // "Go to": one level of submenu. Artist and Album live under it
             // rather than as top-level rows; the row hides when neither exists.
             if (song.albumId != null || song.artistId != null) {
-                ListItem(
-                    headlineContent = { Text(stringResource(Res.string.go_to)) },
-                    leadingContent = { Icon(Icons.Rounded.NorthEast, null) },
+                MenuRow(
+                    icon = Icons.Rounded.NorthEast,
+                    label = stringResource(Res.string.go_to),
+                    onClick = { goToExpanded = !goToExpanded },
                     trailingContent = {
                         Icon(
                             Icons.AutoMirrored.Rounded.KeyboardArrowRight,
@@ -398,8 +478,6 @@ internal fun IosSongMenu(
                             modifier = Modifier.size(20.dp),
                         )
                     },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    modifier = Modifier.clickable { goToExpanded = !goToExpanded },
                 )
                 if (goToExpanded) {
                     song.albumId?.let { id -> Action(Icons.Rounded.Album, stringResource(Res.string.open_album)) { onOpenAlbum(id) } }
@@ -419,14 +497,7 @@ internal fun IosSongMenu(
                 HorizontalDivider(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
             }
             onRevertToOriginal?.let { Action(Icons.AutoMirrored.Rounded.Undo, stringResource(Res.string.revert_to_original), it) }
-            onUpgradeQuality?.let {
-                ListItem(
-                    headlineContent = { Text(stringResource(Res.string.upgrade_quality)) },
-                    leadingContent = { Icon(Icons.Rounded.HighQuality, null) },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    modifier = Modifier.clickable(enabled = !upgradeInProgress) { onDismiss(); it() },
-                )
-            }
+            onUpgradeQuality?.let { Action(Icons.Rounded.HighQuality, stringResource(Res.string.upgrade_quality), onClick = it, enabled = !upgradeInProgress) }
             onSleepTimer?.let { Action(Icons.Rounded.Bedtime, sleepStatus?.let { s -> stringResource(Res.string.sleep_timer) + " · " + s } ?: stringResource(Res.string.sleep_timer), it) }
             onCopyLog?.let { Action(Icons.Rounded.BugReport, stringResource(Res.string.copy_log), it) }
             // Destructive rows last, in red: the menu's own removals.
@@ -448,19 +519,21 @@ private fun DownloadRow(song: Song) {
     val saved by IosDownloads.savedIds.collectAsState()
     DisposableEffect(id) { onDispose { IosDownloads.dismissFailure(id) } }
     @Composable
-    fun Row(icon: ImageVector, label: String, value: String?, tint: androidx.compose.ui.graphics.Color? = null, onClick: () -> Unit) = ListItem(
-        headlineContent = { Text(label) },
-        leadingContent = { Icon(icon, null, tint = tint ?: androidx.compose.material3.LocalContentColor.current) },
-        trailingContent = value?.let { { Text(it) } },
-        colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
-        modifier = Modifier.clickable(onClick = onClick),
+    fun Row(icon: ImageVector, label: String, value: String?, tint: Color? = null, onClick: () -> Unit) = MenuRow(
+        icon = icon,
+        label = label,
+        onClick = onClick,
+        iconTint = tint ?: MaterialTheme.colorScheme.onSurface,
+        trailingContent = value?.let { { Text(it, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, lineHeight = 22.sp), maxLines = 1) } },
+        // The failure reason can run long; let it wrap rather than clip.
+        maxLines = 2,
     )
     when (val state = active[id]) {
-        IosDownloadState.Queued -> Row(Icons.Rounded.Downloading, "Queued", "Cancel") { IosDownloads.cancel(id) }
-        is IosDownloadState.Running -> Row(Icons.Rounded.Downloading, "Downloading", if (state.fraction > 0f) "${(state.fraction * 100).toInt()}%" else null) { IosDownloads.cancel(id) }
-        is IosDownloadState.Failed -> Row(Icons.Rounded.ErrorOutline, state.reason, "Retry", MaterialTheme.colorScheme.error) { IosDownloads.enqueue(song) }
-        null -> if (id in saved) Row(Icons.Rounded.DownloadDone, "Saved to Downloads", "Delete") { IosDownloads.delete(id) }
-        else Row(Icons.Rounded.Download, "Download", null) { IosDownloads.enqueue(song) }
+        IosDownloadState.Queued -> Row(Icons.Rounded.Downloading, stringResource(Res.string.download_queued), stringResource(Res.string.cancel)) { IosDownloads.cancel(id) }
+        is IosDownloadState.Running -> Row(Icons.Rounded.Downloading, stringResource(Res.string.download_downloading), if (state.fraction > 0f) "${(state.fraction * 100).toInt()}%" else null) { IosDownloads.cancel(id) }
+        is IosDownloadState.Failed -> Row(Icons.Rounded.ErrorOutline, state.reason, stringResource(Res.string.retry), MaterialTheme.colorScheme.error) { IosDownloads.enqueue(song) }
+        null -> if (id in saved) Row(Icons.Rounded.DownloadDone, stringResource(Res.string.download_saved), stringResource(Res.string.delete)) { IosDownloads.delete(id) }
+        else Row(Icons.Rounded.Download, stringResource(Res.string.download), null) { IosDownloads.enqueue(song) }
     }
 }
 

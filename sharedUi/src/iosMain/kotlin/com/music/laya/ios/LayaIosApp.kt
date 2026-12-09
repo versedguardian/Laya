@@ -128,6 +128,8 @@ import com.music.laya.ui.components.LocalAppBackdrop
 import com.music.laya.ui.components.LocalLiquidGlassEnabled
 import com.music.laya.ui.components.backdrop.backdrops.layerBackdrop
 import com.music.laya.ui.components.backdrop.backdrops.rememberLayerBackdrop
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import com.music.laya.ui.components.floatingtabbar.rememberFloatingTabBarScrollConnection
 import com.music.laya.ui.player.LocalPlayerDock
 import com.music.laya.ui.player.PLAYER_PULL_FLING_VELOCITY
@@ -135,6 +137,8 @@ import com.music.laya.ui.player.PLAYER_SCRIM_ALPHA
 import com.music.laya.ui.player.PlayerDock
 import com.music.laya.ui.player.PlayerSheetMotion
 import com.music.laya.ui.player.PlayerSheetShape
+import com.music.laya.ui.theme.IosSwitchGreen
+import com.music.laya.ui.components.PAGE_GUTTER
 import com.music.laya.ui.theme.LayaTheme
 import com.music.laya.ui.utils.guardSheetFromContentTouches
 import com.music.laya.ui.player.QueueActions
@@ -172,6 +176,7 @@ import com.music.laya.sharedui.resources.spotify_logo
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Download
 import com.music.laya.ui.screens.EqualizerScreen
+import com.music.laya.ui.screens.LocalIosSettingsStyle
 import com.music.laya.ui.screens.SettingsScreen
 import com.music.laya.ui.screens.SourcesPage
 import com.music.laya.ui.screens.ListenTogetherScreen
@@ -254,6 +259,7 @@ fun LayaIosApp(engine: AudioEngine, onStatusBarLight: (Boolean) -> Unit = {}) {
     val systemFont by AppSettings.systemFont.collectAsState()
     val syncedLyrics by AppSettings.syncedLyrics.collectAsState()
     val lyricsSourceSet by AppSettings.lyricsSources.collectAsState()
+    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsState()
     val darkTheme = when (themeMode) {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
         ThemeMode.LIGHT -> false
@@ -1039,10 +1045,14 @@ fun LayaIosApp(engine: AudioEngine, onStatusBarLight: (Boolean) -> Unit = {}) {
         )
     }
     val navBarScroll = rememberFloatingTabBarScrollConnection()
-    var barHeight by remember { mutableStateOf(0.dp) }
+    var barHeight by remember(song != null) { mutableStateOf(0.dp) }
+    // The haze state the floating chrome samples. Created here, where the
+    // pages it blurs are, and passed to the chrome at its call site.
+    val chromeHaze = remember { HazeState() }
     val density = LocalDensity.current
 
-    LayaTheme(darkTheme = darkTheme, systemFont = systemFont) {
+    LayaTheme(darkTheme = darkTheme, systemFont = systemFont, switchTint = IosSwitchGreen) {
+        AppleTheme(darkTheme = darkTheme) {
         // The glass samples this layer; opaque like Android's, so it has something to blur.
         val windowBackground = MaterialTheme.colorScheme.background
         // Melo's colour background behind every page (drawn in its own layer below), inside the layer
@@ -1054,7 +1064,12 @@ fun LayaIosApp(engine: AudioEngine, onStatusBarLight: (Boolean) -> Unit = {}) {
                 // In landscape the notch and Dynamic Island sit on a side edge; keep pages, tab bar and mini player clear of it.
                 BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
                     val noPadding = PaddingValues(bottom = barHeight)
-                    Box(Modifier.fillMaxSize().layerBackdrop(appBackdrop).nestedScroll(navBarScroll)) {
+                    Box(
+                        Modifier.fillMaxSize()
+                            .layerBackdrop(appBackdrop)
+                            .then(if (!reduceDynamicBlur) Modifier.hazeSource(chromeHaze) else Modifier)
+                            .nestedScroll(navBarScroll)
+                    ) {
                         // In a layer of its own, so its drift redraws only itself, not the pages over it.
                         com.music.laya.ui.theme.AmbientBackgroundLayer(ambient, Modifier.matchParentSize())
                         // A detail page draws its own header up under the status bar (as Android's edge to edge does), so only the other pages are inset here.
@@ -1252,114 +1267,150 @@ fun LayaIosApp(engine: AudioEngine, onStatusBarLight: (Boolean) -> Unit = {}) {
                                         currentSong = song,
                                         isPlaying = player.isPlaying,
                                     )
-                                    IosPage.Replay -> ReplayScreen(
-                                        state = replay,
-                                        holder = account?.name.orEmpty(),
-                                        onPeriodChange = setReplayPeriod,
-                                        onOpenStory = { replayStory = it },
-                                        // Android starts a station off the tapped track; AutoPlay carries on as the radio here.
-                                        onPlaySong = { player.play(listOf(it), 0) },
-                                        onOpenArtist = { id, name ->
-                                            if (id != null) openDetail(id, name, artistLabel, null, BrowseType.ARTIST)
-                                            else scope.launch {
-                                                YtMusicRepository.search(name, SearchFilter.ARTISTS).getOrNull()
-                                                    ?.firstNotNullOfOrNull { (it as? SearchResult.Browse)?.item }
-                                                    ?.let { openDetail(it.browseId, it.title, it.subtitle, it.thumbnailUrl, it.type) }
-                                            }
-                                        },
-                                        onOpenAlbum = { id, title, artist, art ->
-                                            if (id != null) openDetail(id, title, artist.orEmpty(), art, BrowseType.ALBUM)
-                                        },
-                                        onShare = { replaySharePage = null; showReplayShare = true },
-                                        contentPadding = PaddingValues(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp, bottom = barHeight),
-                                        landingPage = replayLandingPage,
-                                    )
-                                    IosPage.Settings -> SettingsScreen(
-                                        windowWidth = this@BoxWithConstraints.maxWidth,
-                                        signedIn = signedIn,
-                                        account = account,
-                                        onSignIn = { showLogin = true },
-                                        onSignOut = { scope.launch { IosAuth.signOut() } },
-                                        contentPadding = PaddingValues(top = 56.dp, bottom = barHeight),
-                                        // Opens the account page; Last.fm / Spotify / Discord live behind it on Android (5e).
-                                        onEqualizer = { stack = stack + IosPage.Equalizer },
-                                        onOpenReplay = { replayLandingPage = ReplayStoryPage.INTRO; stack = stack + IosPage.Replay },
-                                        onSources = { stack = stack + IosPage.Sources },
-                                        onListenTogether = { stack = stack + IosPage.ListenTogether },
-                                        // No separate account destination any more: the account
-                                        // section is the top of this sheet. The canvas row
-                                        // returns to the front page, where that section lives.
-                                        onSpotifyCanvasAuth = { com.music.laya.ui.screens.SettingsPages.closePage() },
-                                        sheetTitle = Res.string.laya_settings,
-                                        destructiveConfirmsAsSheets = true,
-                                        accountSection = { query ->
-                                            IosAccountSection(
-                                                signedIn = signedIn,
-                                                account = account,
-                                                onSignIn = { showLogin = true },
-                                                // Removes the login in use; the next one takes over.
-                                                onSignOut = { scope.launch { IosAuth.activeAccountId.value?.let { IosAuth.remove(it) } } },
-                                                onSpotify = { if (spotifyConnected) stack = stack + IosPage.Spotify else showSpotifyLogin = true },
-                                                onSpotifyDisconnect = { scope.launch { IosSpotify.signOut() } },
-                                                query = query,
-                                            )
-                                        },
-                                        onEditSignatureApi = { editingSignatureApi = true },
-                                        onLyricsSources = { stack = stack + IosPage.LyricsSources },
-                                    )
-                                    IosPage.Spotify -> SpotifyLibraryScreen(
-                                        onOpenPlaylist = { openDetail(SPOTIFY_PAGE_PREFIX + it.id, it.name, it.owner ?: "Spotify", it.imageUrl, BrowseType.PLAYLIST) },
-                                        onOpenLogin = { showSpotifyLogin = true },
-                                        contentPadding = PaddingValues(top = 56.dp, bottom = barHeight),
-                                    )
-                                    IosPage.ListenTogether -> ListenTogetherScreen(
-                                        signedIn = signedIn,
-                                        inviteCode = invite?.code,
-                                        inviteServer = invite?.serverUrl,
-                                        onInviteHandled = JamInviteLink::handled,
-                                        onSignIn = { showLogin = true },
-                                        contentPadding = PaddingValues(top = 56.dp, bottom = barHeight),
-                                        onEditServer = { editingPartyServer = true },
-                                        // The restyled invite sheet (patch 21): the QR join card.
-                                        inviteSheet = { code, link, onShareLink, onCopyCode ->
-                                            IosInviteSheet(code, link, onShareLink, onCopyCode)
-                                        },
-                                    )
-                                    IosPage.Sources -> SourcesPage(
-                                        contentPadding = PaddingValues(top = 56.dp, bottom = barHeight),
-                                        onVerify = { provider, configId -> verifying = provider to configId },
-                                    )
-                                    IosPage.LyricsSources -> IosLyricsSourcesPage(
-                                        contentPadding = PaddingValues(top = 56.dp, bottom = barHeight),
-                                    )
-                                    IosPage.Equalizer -> EqualizerScreen(
-                                        contentPadding = PaddingValues(top = 56.dp, bottom = barHeight),
-                                        title = stringResource(Res.string.equalizer),
-                                    )
+                                    IosPage.Replay -> CompositionLocalProvider(LocalIosSettingsStyle provides true) {
+                                        ReplayScreen(
+                                            state = replay,
+                                            holder = account?.name.orEmpty(),
+                                            gutter = PAGE_GUTTER,
+                                            onPeriodChange = setReplayPeriod,
+                                            onOpenStory = { replayStory = it },
+                                            // Android starts a station off the tapped track; AutoPlay carries on as the radio here.
+                                            onPlaySong = { player.play(listOf(it), 0) },
+                                            onOpenArtist = { id, name ->
+                                                if (id != null) openDetail(id, name, artistLabel, null, BrowseType.ARTIST)
+                                                else scope.launch {
+                                                    YtMusicRepository.search(name, SearchFilter.ARTISTS).getOrNull()
+                                                        ?.firstNotNullOfOrNull { (it as? SearchResult.Browse)?.item }
+                                                        ?.let { openDetail(it.browseId, it.title, it.subtitle, it.thumbnailUrl, it.type) }
+                                                }
+                                            },
+                                            onOpenAlbum = { id, title, artist, art ->
+                                                if (id != null) openDetail(id, title, artist.orEmpty(), art, BrowseType.ALBUM)
+                                            },
+                                            onShare = { replaySharePage = null; showReplayShare = true },
+                                            contentPadding = PaddingValues(top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp, bottom = barHeight),
+                                            landingPage = replayLandingPage,
+                                        )
+                                    }
+                                    IosPage.Settings -> CompositionLocalProvider(LocalIosSettingsStyle provides true) {
+                                        SettingsScreen(
+                                            windowWidth = this@BoxWithConstraints.maxWidth,
+                                            signedIn = signedIn,
+                                            account = account,
+                                            onSignIn = { showLogin = true },
+                                            onSignOut = { scope.launch { IosAuth.signOut() } },
+                                            contentPadding = PaddingValues(top = 56.dp, bottom = barHeight),
+                                            // Opens the account page; Last.fm / Spotify / Discord live behind it on Android (5e).
+                                            onEqualizer = { stack = stack + IosPage.Equalizer },
+                                            onOpenReplay = { replayLandingPage = ReplayStoryPage.INTRO; stack = stack + IosPage.Replay },
+                                            onSources = { stack = stack + IosPage.Sources },
+                                            onListenTogether = { stack = stack + IosPage.ListenTogether },
+                                            // No separate account destination any more: the account
+                                            // section is the top of this sheet. The canvas row
+                                            // returns to the front page, where that section lives.
+                                            onSpotifyCanvasAuth = { com.music.laya.ui.screens.SettingsPages.closePage() },
+                                            sheetTitle = Res.string.laya_settings,
+                                            destructiveConfirmsAsSheets = true,
+                                            accountSection = { query ->
+                                                IosAccountSection(
+                                                    signedIn = signedIn,
+                                                    account = account,
+                                                    onSignIn = { showLogin = true },
+                                                    // Removes the login in use; the next one takes over.
+                                                    onSignOut = { scope.launch { IosAuth.activeAccountId.value?.let { IosAuth.remove(it) } } },
+                                                    onSpotify = { if (spotifyConnected) stack = stack + IosPage.Spotify else showSpotifyLogin = true },
+                                                    onSpotifyDisconnect = { scope.launch { IosSpotify.signOut() } },
+                                                    query = query,
+                                                )
+                                            },
+                                            onEditSignatureApi = { editingSignatureApi = true },
+                                            onLyricsSources = { stack = stack + IosPage.LyricsSources },
+                                        )
+                                    }
+                                    IosPage.Spotify -> CompositionLocalProvider(LocalIosSettingsStyle provides true) {
+                                        SpotifyLibraryScreen(
+                                            onOpenPlaylist = { openDetail(SPOTIFY_PAGE_PREFIX + it.id, it.name, it.owner ?: "Spotify", it.imageUrl, BrowseType.PLAYLIST) },
+                                            onOpenLogin = { showSpotifyLogin = true },
+                                            contentPadding = PaddingValues(top = 56.dp, bottom = barHeight),
+                                        )
+                                    }
+                                    IosPage.ListenTogether -> CompositionLocalProvider(LocalIosSettingsStyle provides true) {
+                                        ListenTogetherScreen(
+                                            signedIn = signedIn,
+                                            inviteCode = invite?.code,
+                                            inviteServer = invite?.serverUrl,
+                                            onInviteHandled = JamInviteLink::handled,
+                                            onSignIn = { showLogin = true },
+                                            contentPadding = PaddingValues(top = 56.dp, bottom = barHeight),
+                                            onEditServer = { editingPartyServer = true },
+                                            // The restyled invite sheet (patch 21): the QR join card.
+                                            inviteSheet = { code, link, onShareLink, onCopyCode ->
+                                                IosInviteSheet(code, link, onShareLink, onCopyCode)
+                                            },
+                                            // The restyled create / join-code / confirm sheets, server-switch
+                                            // sheet, and host-only switch (patches 80-83).
+                                            createSheet = { avatarUrl, nickname, onNicknameChange, maxMembers, onMaxMembersChange, busy, enabled, error, onCreate ->
+                                                IosCreatePartySheet(avatarUrl, nickname, onNicknameChange, maxMembers, onMaxMembersChange, busy, enabled, error, onCreate)
+                                            },
+                                            joinCodeSheet = { code, onCodeChange, busy, enabled, error, onSubmit ->
+                                                IosJoinPartySheet(code, onCodeChange, busy, enabled, error, onSubmit)
+                                            },
+                                            confirmSheet = { preview, avatarUrl, nickname, onNicknameChange, busy, error, onJoin, onDismiss ->
+                                                IosJoinConfirmSheet(preview, avatarUrl, nickname, onNicknameChange, busy, error, onJoin, onDismiss)
+                                            },
+                                            serverSwitchSheet = { code, server, isSwitchToOfficial, onConfirm, onDismiss ->
+                                                IosServerSwitchSheet(code, server, isSwitchToOfficial, onConfirm, onDismiss)
+                                            },
+                                            hostOnlySwitch = { checked, onCheckedChange ->
+                                                IosHostOnlySwitch(checked, onCheckedChange)
+                                            },
+                                        )
+                                    }
+                                    IosPage.Sources -> CompositionLocalProvider(LocalIosSettingsStyle provides true) {
+                                        SourcesPage(
+                                            contentPadding = PaddingValues(top = 56.dp, bottom = barHeight),
+                                            onVerify = { provider, configId -> verifying = provider to configId },
+                                        )
+                                    }
+                                    IosPage.LyricsSources -> CompositionLocalProvider(LocalIosSettingsStyle provides true) {
+                                        IosLyricsSourcesPage(
+                                            contentPadding = PaddingValues(top = 56.dp, bottom = barHeight),
+                                        )
+                                    }
+                                    IosPage.Equalizer -> CompositionLocalProvider(LocalIosSettingsStyle provides true) {
+                                        EqualizerScreen(
+                                            contentPadding = PaddingValues(top = 56.dp, bottom = barHeight),
+                                            title = stringResource(Res.string.equalizer),
+                                        )
+                                    }
 
-                                    is IosPage.History -> HistoryScreen(
-                                        state = top.songs,
-                                        listState = rememberLazyListState(),
-                                        currentSong = song,
-                                        isPlaying = player.isPlaying,
-                                        onSongClick = { songs, i -> player.play(songs, i) },
-                                        onSongLongPress = { menuSong = it; menuFromHistory = true },
-                                        onSongSwipe = ::swipe,
-                                        onRetry = { stack = stack.dropLast(1); openHistory() },
-                                        contentPadding = PaddingValues(top = 56.dp, bottom = barHeight),
-                                        title = stringResource(Res.string.listening_history),
-                                    )
-                                    IosPage.Recognize -> com.music.laya.ui.screens.RecognitionScreen(
-                                        // The microphone prompt, if one is needed, is asked by the recorder itself.
-                                        onListen = { com.music.laya.data.recognition.MusicRecognizer.start() },
-                                        onPlay = { s -> player.play(listOf(s), 0); nowPlayingOpen = true },
-                                        contentPadding = PaddingValues(top = 56.dp, bottom = barHeight),
-                                        title = stringResource(Res.string.recognize_title),
-                                        // Control Center controls arrived in iOS 18 (LayaWidgets' RecognizeControl).
-                                        shortcut = com.music.laya.ui.screens.RecognitionShortcut.CONTROL_CENTER.takeIf {
-                                            (platform.UIKit.UIDevice.currentDevice.systemVersion.substringBefore('.').toIntOrNull() ?: 0) >= 18
-                                        },
-                                    )
+                                    is IosPage.History -> CompositionLocalProvider(LocalIosSettingsStyle provides true) {
+                                        HistoryScreen(
+                                            state = top.songs,
+                                            listState = rememberLazyListState(),
+                                            currentSong = song,
+                                            isPlaying = player.isPlaying,
+                                            onSongClick = { songs, i -> player.play(songs, i) },
+                                            onSongLongPress = { menuSong = it; menuFromHistory = true },
+                                            onSongSwipe = ::swipe,
+                                            onRetry = { stack = stack.dropLast(1); openHistory() },
+                                            contentPadding = PaddingValues(top = 56.dp, bottom = barHeight),
+                                            title = stringResource(Res.string.listening_history),
+                                        )
+                                    }
+                                    IosPage.Recognize -> CompositionLocalProvider(LocalIosSettingsStyle provides true) {
+                                        com.music.laya.ui.screens.RecognitionScreen(
+                                            // The microphone prompt, if one is needed, is asked by the recorder itself.
+                                            onListen = { com.music.laya.data.recognition.MusicRecognizer.start() },
+                                            onPlay = { s -> player.play(listOf(s), 0); nowPlayingOpen = true },
+                                            contentPadding = PaddingValues(top = 56.dp, bottom = barHeight),
+                                            title = stringResource(Res.string.recognize_title),
+                                            // Control Center controls arrived in iOS 18 (LayaWidgets' RecognizeControl).
+                                            shortcut = com.music.laya.ui.screens.RecognitionShortcut.CONTROL_CENTER.takeIf {
+                                                (platform.UIKit.UIDevice.currentDevice.systemVersion.substringBefore('.').toIntOrNull() ?: 0) >= 18
+                                            },
+                                        )
+                                    }
                                     is IosPage.ShowAll -> IosAppleMusicShowAllScreen(
                                         shelf = top.shelf,
                                         gridState = rememberLazyGridState(),
@@ -1663,8 +1714,9 @@ fun LayaIosApp(engine: AudioEngine, onStatusBarLight: (Boolean) -> Unit = {}) {
                         onExpand = sheetMotion::open,
                         dock = playerDock,
                         pull = sheetMotion,
+                        hazeState = chromeHaze,
                         modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged {
-                            barHeight = with(density) { it.height.toDp() }
+                            barHeight = maxOf(barHeight, with(density) { it.height.toDp() })
                         },
                     )
                     }
@@ -1836,7 +1888,9 @@ fun LayaIosApp(engine: AudioEngine, onStatusBarLight: (Boolean) -> Unit = {}) {
                                         durationMs = player.durationMs,
                                         audioVersionSwitching = player.versionSwitching,
                                         onToggleVideo = toggleVersion,
-                                        qualityUpgraded = player.playingFromSource,
+                                        // Only a mid-playback upgrade raises the revert cue; a
+                                        // track source-played from the first note never changed.
+                                        qualityUpgraded = player.justUpgraded,
                                         queue = player.queue,
                                         queueIndex = player.index,
                                         hasPrevious = player.hasPrevious,
@@ -1979,6 +2033,7 @@ fun LayaIosApp(engine: AudioEngine, onStatusBarLight: (Boolean) -> Unit = {}) {
                     if (editingSignatureApi) IosSignatureApiEditor(onDismiss = { editingSignatureApi = false })
                 }
             }
+        }
         }
     }
 }

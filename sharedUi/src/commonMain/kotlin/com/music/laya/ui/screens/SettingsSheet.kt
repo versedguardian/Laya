@@ -5,6 +5,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -93,6 +95,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -112,6 +115,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -125,6 +129,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.music.laya.ui.components.isGlassSupported
@@ -333,8 +338,10 @@ fun SettingsScreen(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .then(if (LocalIosSettingsStyle.current) Modifier.fillMaxHeight() else Modifier)
             .verticalScroll(scrollState)
-            .padding(contentPadding),
+            .padding(contentPadding)
+            .background(settingsPageBackground()),
     ) {
         Text(
             text = page?.takeUnless { search.searching }?.let { stringResource(it.title) } ?: stringResource(sheetTitle),
@@ -357,7 +364,9 @@ fun SettingsScreen(
             onSubmit = {},
             placeholder = stringResource(Res.string.settings_search_hint),
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp),
-            trailing = {
+            // iOS Settings search has no voice mic; Apple Music search keeps
+            // its own. The field spans the full width without it.
+            trailing = if (LocalIosSettingsStyle.current) null else {
                 com.music.laya.ui.components.VoiceSearchButton(onResult = { searchQuery = it }, onPartial = { searchQuery = it })
             },
         )
@@ -496,10 +505,7 @@ fun SettingsScreen(
                                 checked = dolbyAtmos && dolbyAtmosSupported,
                                 onCheckedChange = AppSettings::setDolbyAtmos,
                                 enabled = dolbyAtmosSupported,
-                                colors = SwitchDefaults.colors(
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                    checkedBorderColor = MaterialTheme.colorScheme.primary,
-                                ),
+                                colors = settingsSwitchColors(),
                             )
                         },
                         onClick = { AppSettings.setDolbyAtmos(!dolbyAtmos) },
@@ -559,10 +565,7 @@ fun SettingsScreen(
                         Switch(
                             checked = preferMusicOnly,
                             onCheckedChange = AppSettings::setPreferMusicOnly,
-                            colors = SwitchDefaults.colors(
-                                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                checkedBorderColor = MaterialTheme.colorScheme.primary,
-                            ),
+                            colors = settingsSwitchColors(),
                         )
                     },
                     onClick = { AppSettings.setPreferMusicOnly(!preferMusicOnly) },
@@ -578,10 +581,7 @@ fun SettingsScreen(
                         Switch(
                             checked = independentVolume,
                             onCheckedChange = AppSettings::setIndependentVolume,
-                            colors = SwitchDefaults.colors(
-                                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                checkedBorderColor = MaterialTheme.colorScheme.primary,
-                            ),
+                            colors = settingsSwitchColors(),
                         )
                     },
                     onClick = { AppSettings.setIndependentVolume(!independentVolume) },
@@ -597,10 +597,7 @@ fun SettingsScreen(
                         Switch(
                             checked = miniPlayerVideo,
                             onCheckedChange = AppSettings::setMiniPlayerVideo,
-                            colors = SwitchDefaults.colors(
-                                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                checkedBorderColor = MaterialTheme.colorScheme.primary,
-                            ),
+                            colors = settingsSwitchColors(),
                         )
                     },
                     onClick = { AppSettings.setMiniPlayerVideo(!miniPlayerVideo) },
@@ -641,10 +638,7 @@ fun SettingsScreen(
                         Switch(
                             checked = loudnessNormalization,
                             onCheckedChange = AppSettings::setLoudnessNormalization,
-                            colors = SwitchDefaults.colors(
-                                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                checkedBorderColor = MaterialTheme.colorScheme.primary,
-                            ),
+                            colors = settingsSwitchColors(),
                         )
                     },
                     onClick = { AppSettings.setLoudnessNormalization(!loudnessNormalization) },
@@ -690,10 +684,7 @@ fun SettingsScreen(
                         Switch(
                             checked = smartFade,
                             onCheckedChange = AppSettings::setSmartFadeEnabled,
-                            colors = SwitchDefaults.colors(
-                                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                checkedBorderColor = MaterialTheme.colorScheme.primary,
-                            ),
+                            colors = settingsSwitchColors(),
                         )
                     },
                     onClick = { AppSettings.setSmartFadeEnabled(!smartFade) },
@@ -730,10 +721,7 @@ fun SettingsScreen(
                         Switch(
                             checked = skipSilence,
                             onCheckedChange = AppSettings::setSkipSilence,
-                            colors = SwitchDefaults.colors(
-                                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                checkedBorderColor = MaterialTheme.colorScheme.primary,
-                            ),
+                            colors = settingsSwitchColors(),
                         )
                     },
                     onClick = { AppSettings.setSkipSilence(!skipSilence) },
@@ -761,10 +749,7 @@ fun SettingsScreen(
                         Switch(
                             checked = spatialAudio,
                             onCheckedChange = AppSettings::setSpatialAudio,
-                            colors = SwitchDefaults.colors(
-                                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                checkedBorderColor = MaterialTheme.colorScheme.primary,
-                            ),
+                            colors = settingsSwitchColors(),
                         )
                     },
                     onClick = { AppSettings.setSpatialAudio(!spatialAudio) },
@@ -783,10 +768,7 @@ fun SettingsScreen(
                         Switch(
                             checked = reverbEnabled,
                             onCheckedChange = AppSettings::setReverbEnabled,
-                            colors = SwitchDefaults.colors(
-                                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                checkedBorderColor = MaterialTheme.colorScheme.primary,
-                            ),
+                            colors = settingsSwitchColors(),
                         )
                     },
                     onClick = { AppSettings.setReverbEnabled(!reverbEnabled) },
@@ -838,10 +820,7 @@ fun SettingsScreen(
                         Switch(
                             checked = colorBackground,
                             onCheckedChange = AppSettings::setColorBackground,
-                            colors = SwitchDefaults.colors(
-                                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                checkedBorderColor = MaterialTheme.colorScheme.primary,
-                            ),
+                            colors = settingsSwitchColors(),
                         )
                     },
                     onClick = { AppSettings.setColorBackground(!colorBackground) },
@@ -858,10 +837,7 @@ fun SettingsScreen(
                         Switch(
                             checked = splashScreen,
                             onCheckedChange = AppSettings::setSplashScreen,
-                            colors = SwitchDefaults.colors(
-                                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                checkedBorderColor = MaterialTheme.colorScheme.primary,
-                            ),
+                            colors = settingsSwitchColors(),
                         )
                     },
                     onClick = { AppSettings.setSplashScreen(!splashScreen) },
@@ -877,10 +853,7 @@ fun SettingsScreen(
                         Switch(
                             checked = systemFont,
                             onCheckedChange = AppSettings::setSystemFont,
-                            colors = SwitchDefaults.colors(
-                                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                checkedBorderColor = MaterialTheme.colorScheme.primary,
-                            ),
+                            colors = settingsSwitchColors(),
                         )
                     },
                     onClick = { AppSettings.setSystemFont(!systemFont) },
@@ -896,10 +869,7 @@ fun SettingsScreen(
                         Switch(
                             checked = reduceAnimation,
                             onCheckedChange = AppSettings::setReduceAnimation,
-                            colors = SwitchDefaults.colors(
-                                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                checkedBorderColor = MaterialTheme.colorScheme.primary,
-                            ),
+                            colors = settingsSwitchColors(),
                         )
                     },
                     onClick = { AppSettings.setReduceAnimation(!reduceAnimation) },
@@ -915,10 +885,7 @@ fun SettingsScreen(
                         Switch(
                             checked = reduceDynamicBlur,
                             onCheckedChange = AppSettings::setReduceDynamicBlur,
-                            colors = SwitchDefaults.colors(
-                                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                checkedBorderColor = MaterialTheme.colorScheme.primary,
-                            ),
+                            colors = settingsSwitchColors(),
                         )
                     },
                     onClick = { AppSettings.setReduceDynamicBlur(!reduceDynamicBlur) },
@@ -942,10 +909,7 @@ fun SettingsScreen(
                             checked = liquidGlass,
                             onCheckedChange = AppSettings::setLiquidGlass,
                             enabled = liquidGlassSupported,
-                            colors = SwitchDefaults.colors(
-                                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                checkedBorderColor = MaterialTheme.colorScheme.primary,
-                            ),
+                            colors = settingsSwitchColors(),
                         )
                     },
                     onClick = { AppSettings.setLiquidGlass(!liquidGlass) },
@@ -966,10 +930,7 @@ fun SettingsScreen(
                             Switch(
                                 checked = fullBleedArtwork,
                                 onCheckedChange = AppSettings::setFullBleedArtwork,
-                                colors = SwitchDefaults.colors(
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                    checkedBorderColor = MaterialTheme.colorScheme.primary,
-                                ),
+                                colors = settingsSwitchColors(),
                             )
                         },
                         onClick = { AppSettings.setFullBleedArtwork(!fullBleedArtwork) },
@@ -986,10 +947,7 @@ fun SettingsScreen(
                         Switch(
                             checked = legacyMeshGradient,
                             onCheckedChange = AppSettings::setLegacyMeshGradient,
-                            colors = SwitchDefaults.colors(
-                                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                checkedBorderColor = MaterialTheme.colorScheme.primary,
-                            ),
+                            colors = settingsSwitchColors(),
                         )
                     },
                     onClick = { AppSettings.setLegacyMeshGradient(!legacyMeshGradient) },
@@ -1009,10 +967,7 @@ fun SettingsScreen(
                             Switch(
                                 checked = animatedCanvas,
                                 onCheckedChange = AppSettings::setAnimatedCanvas,
-                                colors = SwitchDefaults.colors(
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                    checkedBorderColor = MaterialTheme.colorScheme.primary,
-                                ),
+                                colors = settingsSwitchColors(),
                             )
                         },
                         onClick = { AppSettings.setAnimatedCanvas(!animatedCanvas) },
@@ -1065,10 +1020,7 @@ fun SettingsScreen(
                             Switch(
                                 checked = signatureApiEnabled,
                                 onCheckedChange = AppSettings::setSignatureApiEnabled,
-                                colors = SwitchDefaults.colors(
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                    checkedBorderColor = MaterialTheme.colorScheme.primary,
-                                ),
+                                colors = settingsSwitchColors(),
                             )
                         },
                         onClick = { AppSettings.setSignatureApiEnabled(!signatureApiEnabled) },
@@ -1127,10 +1079,7 @@ fun SettingsScreen(
                         Switch(
                             checked = syncedLyrics,
                             onCheckedChange = AppSettings::setSyncedLyrics,
-                            colors = SwitchDefaults.colors(
-                                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                checkedBorderColor = MaterialTheme.colorScheme.primary,
-                            ),
+                            colors = settingsSwitchColors(),
                         )
                     },
                     onClick = { AppSettings.setSyncedLyrics(!syncedLyrics) },
@@ -1150,10 +1099,7 @@ fun SettingsScreen(
                             Switch(
                                 checked = lyricsBlur,
                                 onCheckedChange = AppSettings::setLyricsBlur,
-                                colors = SwitchDefaults.colors(
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                    checkedBorderColor = MaterialTheme.colorScheme.primary,
-                                ),
+                                colors = settingsSwitchColors(),
                             )
                         },
                         onClick = { AppSettings.setLyricsBlur(!lyricsBlur) },
@@ -1218,10 +1164,7 @@ fun SettingsScreen(
                         Switch(
                             checked = homeSpeedDial,
                             onCheckedChange = AppSettings::setHomeSpeedDial,
-                            colors = SwitchDefaults.colors(
-                                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                checkedBorderColor = MaterialTheme.colorScheme.primary,
-                            ),
+                            colors = settingsSwitchColors(),
                         )
                     },
                     onClick = { AppSettings.setHomeSpeedDial(!homeSpeedDial) },
@@ -1340,10 +1283,7 @@ fun SettingsScreen(
                                     AppSettings.setHighPerformanceMode(false)
                                 }
                             },
-                            colors = SwitchDefaults.colors(
-                                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                checkedBorderColor = MaterialTheme.colorScheme.primary,
-                            ),
+                            colors = settingsSwitchColors(),
                         )
                     },
                     onClick = {
@@ -1409,10 +1349,7 @@ fun SettingsScreen(
                         Switch(
                             checked = filterNonMusicAudio,
                             onCheckedChange = AppSettings::setFilterNonMusicAudio,
-                            colors = SwitchDefaults.colors(
-                                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                checkedBorderColor = MaterialTheme.colorScheme.primary,
-                            ),
+                            colors = settingsSwitchColors(),
                         )
                     },
                     onClick = { AppSettings.setFilterNonMusicAudio(!filterNonMusicAudio) },
@@ -1437,10 +1374,7 @@ fun SettingsScreen(
                         Switch(
                             checked = showCacheFolder,
                             onCheckedChange = AppSettings::setShowCacheFolder,
-                            colors = SwitchDefaults.colors(
-                                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                checkedBorderColor = MaterialTheme.colorScheme.primary,
-                            ),
+                            colors = settingsSwitchColors(),
                         )
                     },
                     onClick = { AppSettings.setShowCacheFolder(!showCacheFolder) },
@@ -1530,10 +1464,7 @@ fun SettingsScreen(
                             Switch(
                                 checked = replayGenres,
                                 onCheckedChange = AppSettings::setReplayGenres,
-                                colors = SwitchDefaults.colors(
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                    checkedBorderColor = MaterialTheme.colorScheme.primary,
-                                ),
+                                colors = settingsSwitchColors(),
                             )
                         },
                         onClick = { AppSettings.setReplayGenres(!replayGenres) },
@@ -1579,10 +1510,7 @@ fun SettingsScreen(
                         Switch(
                             checked = swipeToPlayNext,
                             onCheckedChange = AppSettings::setSwipeToPlayNext,
-                            colors = SwitchDefaults.colors(
-                                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                checkedBorderColor = MaterialTheme.colorScheme.primary,
-                            ),
+                            colors = settingsSwitchColors(),
                         )
                     },
                     onClick = { AppSettings.setSwipeToPlayNext(!swipeToPlayNext) },
@@ -1598,10 +1526,7 @@ fun SettingsScreen(
                         Switch(
                             checked = hideAiSongs,
                             onCheckedChange = AppSettings::setHideAiSongs,
-                            colors = SwitchDefaults.colors(
-                                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                checkedBorderColor = MaterialTheme.colorScheme.primary,
-                            ),
+                            colors = settingsSwitchColors(),
                         )
                     },
                     onClick = { AppSettings.setHideAiSongs(!hideAiSongs) },
@@ -1617,10 +1542,7 @@ fun SettingsScreen(
                         Switch(
                             checked = dontRepeatSuggestions,
                             onCheckedChange = AppSettings::setDontRepeatSuggestions,
-                            colors = SwitchDefaults.colors(
-                                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                checkedBorderColor = MaterialTheme.colorScheme.primary,
-                            ),
+                            colors = settingsSwitchColors(),
                         )
                     },
                     onClick = { AppSettings.setDontRepeatSuggestions(!dontRepeatSuggestions) },
@@ -1637,10 +1559,7 @@ fun SettingsScreen(
                             Switch(
                                 checked = stopOnTaskRemoved,
                                 onCheckedChange = AppSettings::setStopOnTaskRemoved,
-                                colors = SwitchDefaults.colors(
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                    checkedBorderColor = MaterialTheme.colorScheme.primary,
-                                ),
+                                colors = settingsSwitchColors(),
                             )
                         },
                         onClick = { AppSettings.setStopOnTaskRemoved(!stopOnTaskRemoved) },
@@ -1657,10 +1576,7 @@ fun SettingsScreen(
                         Switch(
                             checked = hideVolumeBar,
                             onCheckedChange = AppSettings::setHideVolumeBar,
-                            colors = SwitchDefaults.colors(
-                                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                checkedBorderColor = MaterialTheme.colorScheme.primary,
-                            ),
+                            colors = settingsSwitchColors(),
                         )
                     },
                     onClick = { AppSettings.setHideVolumeBar(!hideVolumeBar) },
@@ -1676,10 +1592,7 @@ fun SettingsScreen(
                         Switch(
                             checked = hideStatusBarInPlayer,
                             onCheckedChange = AppSettings::setHideStatusBarInPlayer,
-                            colors = SwitchDefaults.colors(
-                                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                checkedBorderColor = MaterialTheme.colorScheme.primary,
-                            ),
+                            colors = settingsSwitchColors(),
                         )
                     },
                     onClick = { AppSettings.setHideStatusBarInPlayer(!hideStatusBarInPlayer) },
@@ -1695,10 +1608,7 @@ fun SettingsScreen(
                         Switch(
                             checked = showQueueHistory,
                             onCheckedChange = AppSettings::setShowQueueHistory,
-                            colors = SwitchDefaults.colors(
-                                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                checkedBorderColor = MaterialTheme.colorScheme.primary,
-                            ),
+                            colors = settingsSwitchColors(),
                         )
                     },
                     onClick = { AppSettings.setShowQueueHistory(!showQueueHistory) },
@@ -1714,10 +1624,7 @@ fun SettingsScreen(
                         Switch(
                             checked = hideSongStatus,
                             onCheckedChange = AppSettings::setHideSongStatus,
-                            colors = SwitchDefaults.colors(
-                                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                checkedBorderColor = MaterialTheme.colorScheme.primary,
-                            ),
+                            colors = settingsSwitchColors(),
                         )
                     },
                     onClick = { AppSettings.setHideSongStatus(!hideSongStatus) },
@@ -1748,10 +1655,7 @@ fun SettingsScreen(
                         Switch(
                             checked = smartVersionAlignment,
                             onCheckedChange = AppSettings::setSmartVersionAlignment,
-                            colors = SwitchDefaults.colors(
-                                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                checkedBorderColor = MaterialTheme.colorScheme.primary,
-                            ),
+                            colors = settingsSwitchColors(),
                         )
                     },
                     onClick = { AppSettings.setSmartVersionAlignment(!smartVersionAlignment) },
@@ -1767,10 +1671,7 @@ fun SettingsScreen(
                         Switch(
                             checked = bestPart,
                             onCheckedChange = AppSettings::setShowBestPart,
-                            colors = SwitchDefaults.colors(
-                                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                checkedBorderColor = MaterialTheme.colorScheme.primary,
-                            ),
+                            colors = settingsSwitchColors(),
                         )
                     },
                     onClick = { AppSettings.setShowBestPart(!bestPart) },
@@ -1786,10 +1687,7 @@ fun SettingsScreen(
                         Switch(
                             checked = nerdStats,
                             onCheckedChange = AppSettings::setShowNerdStats,
-                            colors = SwitchDefaults.colors(
-                                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                checkedBorderColor = MaterialTheme.colorScheme.primary,
-                            ),
+                            colors = settingsSwitchColors(),
                         )
                     },
                     onClick = { AppSettings.setShowNerdStats(!nerdStats) },
@@ -1845,7 +1743,11 @@ fun SettingsScreen(
     picking?.let { target ->
         ModalBottomSheet(
             onDismissRequest = { picking = null },
-            containerColor = MaterialTheme.colorScheme.background,
+            containerColor = if (LocalIosSettingsStyle.current) {
+                settingsCardBackground()
+            } else {
+                MaterialTheme.colorScheme.background
+            },
         ) {
             QualitySheet(
                 target = target,
@@ -1875,7 +1777,11 @@ fun SettingsScreen(
     if (pickingDownloadQuality) {
         ModalBottomSheet(
             onDismissRequest = { pickingDownloadQuality = false },
-            containerColor = MaterialTheme.colorScheme.background,
+            containerColor = if (LocalIosSettingsStyle.current) {
+                settingsCardBackground()
+            } else {
+                MaterialTheme.colorScheme.background
+            },
         ) {
             DownloadQualitySheet(
                 selected = downloadQuality,
@@ -1890,7 +1796,11 @@ fun SettingsScreen(
     if (pickingAutomixPerformance) {
         ModalBottomSheet(
             onDismissRequest = { pickingAutomixPerformance = false },
-            containerColor = MaterialTheme.colorScheme.background,
+            containerColor = if (LocalIosSettingsStyle.current) {
+                settingsCardBackground()
+            } else {
+                MaterialTheme.colorScheme.background
+            },
         ) {
             AutomixPerformanceSheet(
                 selected = automixPerformance,
@@ -2061,7 +1971,11 @@ private fun DestructiveConfirmSheet(
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = if (LocalIosSettingsStyle.current) {
+            settingsCardBackground()
+        } else {
+            MaterialTheme.colorScheme.background
+        },
     ) {
         Column(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, bottom = 24.dp)) {
             Text(
@@ -2072,7 +1986,7 @@ private fun DestructiveConfirmSheet(
             )
             Text(
                 text = message,
-                style = MaterialTheme.typography.bodyMedium,
+                style = settingsSecondaryStyle(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 16.dp),
             )
@@ -2080,13 +1994,13 @@ private fun DestructiveConfirmSheet(
                 Text(
                     text = confirmLabel,
                     color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = settingsBodyStyle(),
                 )
             }
             TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = stringResource(Res.string.cancel),
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = settingsBodyStyle(),
                 )
             }
         }
@@ -2176,8 +2090,8 @@ fun AccountCard(
                 } else {
                     Modifier
                         .padding(horizontal = GROUP_INSET)
-                        .clip(GroupShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .clip(if (LocalIosSettingsStyle.current) RoundedCornerShape(10.dp) else GroupShape)
+                        .background(settingsCardBackground())
                 },
             )
             .then(
@@ -2187,7 +2101,10 @@ fun AccountCard(
                     else -> Modifier
                 },
             )
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(
+                horizontal = if (LocalIosSettingsStyle.current) 16.dp else 14.dp,
+                vertical = if (LocalIosSettingsStyle.current) 11.dp else 12.dp,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (account?.thumbnailUrl != null) {
@@ -2217,7 +2134,11 @@ fun AccountCard(
             Text(
                 text = account?.name
                     ?: stringResource(if (signedIn) Res.string.signed_in else Res.string.not_signed_in),
-                style = MaterialTheme.typography.titleLarge,
+                style = if (LocalIosSettingsStyle.current) {
+                    MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp)
+                } else {
+                    MaterialTheme.typography.titleLarge
+                },
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -2228,7 +2149,7 @@ fun AccountCard(
                     ?: stringResource(
                         if (signedIn) Res.string.youtube_music_account else Res.string.tap_to_sign_in_google,
                     ),
-                style = MaterialTheme.typography.bodyMedium,
+                style = settingsSecondaryStyle(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -2272,12 +2193,12 @@ private fun QualitySheet(
                         Res.string.audio_quality_connection,
                         target.localizedTitle().lowercase(),
                     ),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = settingsSecondaryStyle(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
-        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
+        HorizontalDivider(thickness = 0.5.dp, color = settingsSeparatorColor())
 
         // Best first — the option most people want shouldn't be last.
         AudioQuality.entries.reversed().forEach { quality ->
@@ -2289,18 +2210,21 @@ private fun QualitySheet(
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onSelect(quality)
                     }
-                    .padding(horizontal = 22.dp, vertical = 14.dp),
+                    .padding(
+                        horizontal = 22.dp,
+                        vertical = if (LocalIosSettingsStyle.current) 11.dp else 14.dp,
+                    ),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = quality.localizedLabel(),
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = settingsBodyStyle(),
                         color = MaterialTheme.colorScheme.onBackground,
                     )
                     Text(
                         text = stringResource(Res.string.quality_hourly, quality.detail, quality.hourly),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = settingsSecondaryStyle(),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -2345,12 +2269,12 @@ private fun AutomixPerformanceSheet(
                 )
                 Text(
                     text = stringResource(Res.string.automix_performance_warning),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = settingsSecondaryStyle(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
-        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
+        HorizontalDivider(thickness = 0.5.dp, color = settingsSeparatorColor())
         AutomixPerformanceMode.entries.forEach { mode ->
             val chosen = mode == selected
             Row(
@@ -2360,13 +2284,16 @@ private fun AutomixPerformanceSheet(
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onSelect(mode)
                     }
-                    .padding(horizontal = 22.dp, vertical = 14.dp),
+                    .padding(
+                        horizontal = 22.dp,
+                        vertical = if (LocalIosSettingsStyle.current) 11.dp else 14.dp,
+                    ),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = mode.localizedLabel(),
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = settingsBodyStyle(),
                         color = MaterialTheme.colorScheme.onBackground,
                     )
                     Text(
@@ -2377,7 +2304,7 @@ private fun AutomixPerformanceSheet(
                                 AutomixPerformanceMode.PERFORMANCE -> Res.string.automix_mode_performance_subtitle
                             },
                         ),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = settingsSecondaryStyle(),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -2430,12 +2357,12 @@ private fun DownloadQualitySheet(
                 )
                 Text(
                     text = stringResource(Res.string.download_quality_dialog_subtitle),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = settingsSecondaryStyle(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
-        HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
+        HorizontalDivider(thickness = 0.5.dp, color = settingsSeparatorColor())
 
         // Best first, matching [QualitySheet] — and here the best rung is also
         // the default, so the checkmark starts where the eye does.
@@ -2448,18 +2375,21 @@ private fun DownloadQualitySheet(
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onSelect(quality)
                     }
-                    .padding(horizontal = 22.dp, vertical = 14.dp),
+                    .padding(
+                        horizontal = 22.dp,
+                        vertical = if (LocalIosSettingsStyle.current) 11.dp else 14.dp,
+                    ),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(
                         text = quality.localizedLabel(),
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = settingsBodyStyle(),
                         color = MaterialTheme.colorScheme.onBackground,
                     )
                     Text(
                         text = stringResource(Res.string.quality_per_track, quality.detail, quality.perTrack),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = settingsSecondaryStyle(),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -2487,6 +2417,144 @@ val ICON_GAP = 14.dp
 
 /** Where a row's text starts — dividers are inset to match, as on iOS. */
 val TEXT_INSET = ROW_INSET + ICON_SIZE + ICON_GAP
+/**
+ * iOS Settings styling for this sheet and every sub-page it opens. The
+ * sheet and its sub-pages are shared code — they render on Android and
+ * desktop too — so nothing here is a platform check: [LocalIosSettingsStyle]
+ * is provided by the iOS host (`LayaIosApp` wraps each settings page in
+ * `CompositionLocalProvider(LocalIosSettingsStyle provides true)`) and
+ * defaults to false, which leaves Android/desktop byte-identical.
+ *
+ * Where Compose cannot reproduce a UIKit capability (a `UISwitch` thumb,
+ * a `UIMenu`), the closest equivalent is used and the gap is recorded in
+ * the README rather than silently accepted.
+ */
+internal val LocalIosSettingsStyle = compositionLocalOf { false }
+
+/** The iOS switch track when off, light and dark. */
+private val IOS_SWITCH_OFF_LIGHT = Color(0xFFE9E9EA)
+private val IOS_SWITCH_OFF_DARK = Color(0xFF39393D)
+
+/**
+ * The iOS hairline separator, light and dark — the composites of the
+ * HIG's rgba values over their backgrounds (light `rgba(60,60,67,0.29)`
+ * over white, dark `rgba(84,84,88,0.60)` over `#1C1C1E`).
+ */
+private val IOS_SEPARATOR_LIGHT = Color(0xFFC6C6C8)
+private val IOS_SEPARATOR_DARK = Color(0xFF3E3E41)
+
+/**
+ * The iOS disclosure chevron tint, light and dark — the tertiary-label
+ * composites (light `rgba(60,60,67,0.30)` over white, dark
+ * `rgba(235,235,245,0.30)` over black).
+ */
+private val IOS_CHEVRON_LIGHT = Color(0xFFC4C4C7)
+private val IOS_CHEVRON_DARK = Color(0xFF464649)
+
+/**
+ * The switch colours for a settings row: the iOS green switch when the
+ * style is on — white thumb, `#34C759` track (the same value as
+ * [SERVER_ONLINE_GREEN]), the grey off-track — and the current colours
+ * otherwise.
+ */
+@Composable
+internal fun settingsSwitchColors(): SwitchColors {
+    return if (LocalIosSettingsStyle.current) {
+        val dark = isSystemInDarkTheme()
+        SwitchDefaults.colors(
+            checkedThumbColor = Color.White,
+            checkedTrackColor = SERVER_ONLINE_GREEN,
+            checkedBorderColor = SERVER_ONLINE_GREEN,
+            uncheckedThumbColor = Color.White,
+            uncheckedTrackColor = if (dark) IOS_SWITCH_OFF_DARK else IOS_SWITCH_OFF_LIGHT,
+            uncheckedBorderColor = Color.Transparent,
+        )
+    } else {
+        SwitchDefaults.colors(
+            checkedTrackColor = MaterialTheme.colorScheme.primary,
+            checkedBorderColor = MaterialTheme.colorScheme.primary,
+        )
+    }
+}
+
+/** The hairline separator colour: the iOS value when the style is on, the current outline otherwise. */
+@Composable
+internal fun settingsSeparatorColor(): Color {
+    if (!LocalIosSettingsStyle.current) return MaterialTheme.colorScheme.outline
+    return if (isSystemInDarkTheme()) IOS_SEPARATOR_DARK else IOS_SEPARATOR_LIGHT
+}
+
+/** Row title, value, and body text: iOS body, 17 pt over 22, when the style is on. */
+@Composable
+internal fun settingsBodyStyle(): TextStyle {
+    return if (LocalIosSettingsStyle.current) {
+        MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, lineHeight = 22.sp)
+    } else {
+        MaterialTheme.typography.bodyLarge
+    }
+}
+
+/** Row subtitle, detail, and footer text: iOS subheadline, 15 pt over 20, when the style is on. */
+@Composable
+internal fun settingsSecondaryStyle(): TextStyle {
+    return if (LocalIosSettingsStyle.current) {
+        MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, lineHeight = 20.sp)
+    } else {
+        MaterialTheme.typography.bodyMedium
+    }
+}
+
+/**
+ * The page background behind a grouped list: iOS systemGroupedBackground
+ * (`#F2F2F7` light, black dark) when the style is on, transparent
+ * otherwise — the column draws nothing on Android/desktop.
+ */
+@Composable
+internal fun settingsPageBackground(): Color {
+    if (!LocalIosSettingsStyle.current) return Color.Transparent
+    return if (isSystemInDarkTheme()) {
+        MaterialTheme.colorScheme.background
+    } else {
+        MaterialTheme.colorScheme.surfaceVariant
+    }
+}
+
+/**
+ * The card and sheet background: iOS secondarySystemGroupedBackground,
+ * white in light mode and `#1C1C1E` in dark mode, when the style is on.
+ * Sheets share the same values (their dark-mode grey, not the black
+ * behind them). Otherwise the current card colour.
+ */
+@Composable
+internal fun settingsCardBackground(): Color {
+    if (!LocalIosSettingsStyle.current) return MaterialTheme.colorScheme.surfaceVariant
+    return if (isSystemInDarkTheme()) {
+        MaterialTheme.colorScheme.surfaceVariant
+    } else {
+        Color.White
+    }
+}
+
+/**
+ * A prominent button's height: the iOS 50 pt button when the style is
+ * on, the height the button already had otherwise ([default] — 52 pt
+ * for the Listen Together sheets, 48 pt for the recognition buttons,
+ * 40 pt for a button with no height of its own).
+ */
+@Composable
+internal fun prominentButtonHeight(default: Dp = 52.dp): Dp {
+    return if (LocalIosSettingsStyle.current) 50.dp else default
+}
+
+/** A prominent button's label: iOS 17 pt semibold when the style is on. */
+@Composable
+internal fun prominentButtonLabelStyle(): TextStyle {
+    return if (LocalIosSettingsStyle.current) {
+        MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp, lineHeight = 22.sp)
+    } else {
+        MaterialTheme.typography.titleMedium
+    }
+}
 
 /**
  * What is typed into the field under the Settings title, and whether anything
@@ -2610,35 +2678,50 @@ fun SettingsGroup(
     if (header != null) {
         Text(
             text = header.uppercase(),
-            style = MaterialTheme.typography.labelSmall,
+            style = if (LocalIosSettingsStyle.current) {
+                MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 18.sp)
+            } else {
+                MaterialTheme.typography.labelSmall
+            },
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(
-                start = GROUP_INSET + 4.dp,
+                start = if (LocalIosSettingsStyle.current) GROUP_INSET else GROUP_INSET + 4.dp,
                 end = GROUP_INSET,
-                top = 26.dp,
+                top = if (LocalIosSettingsStyle.current) 9.dp else 26.dp,
                 bottom = 8.dp,
             ),
         )
     } else {
-        Spacer(Modifier.height(topSpacing))
+        // The 35 pt section gap, where the caller did not ask for a
+        // specific spacing (the account section passes 0.dp, the
+        // equalizer 8.dp — both stay).
+        Spacer(
+            Modifier.height(
+                if (LocalIosSettingsStyle.current && topSpacing == 26.dp) 35.dp else topSpacing,
+            ),
+        )
     }
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = GROUP_INSET)
-            .clip(GroupShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant),
+            .clip(if (LocalIosSettingsStyle.current) RoundedCornerShape(10.dp) else GroupShape)
+            .background(settingsCardBackground()),
     ) {
         content()
     }
     if (footer != null) {
         Text(
             text = footer,
-            style = MaterialTheme.typography.bodyMedium,
+            style = if (LocalIosSettingsStyle.current) {
+                MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp, lineHeight = 18.sp)
+            } else {
+                MaterialTheme.typography.bodyMedium
+            },
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(
-                start = GROUP_INSET + 4.dp,
-                end = GROUP_INSET + 4.dp,
+                start = if (LocalIosSettingsStyle.current) GROUP_INSET else GROUP_INSET + 4.dp,
+                end = if (LocalIosSettingsStyle.current) GROUP_INSET else GROUP_INSET + 4.dp,
                 top = 8.dp,
             ),
         )
@@ -2646,11 +2729,11 @@ fun SettingsGroup(
 }
 
 @Composable
-fun RowDivider() {
+fun RowDivider(start: Dp = TEXT_INSET) {
     HorizontalDivider(
-        modifier = Modifier.padding(start = TEXT_INSET),
+        modifier = Modifier.padding(start = start),
         thickness = 0.5.dp,
-        color = MaterialTheme.colorScheme.outline,
+        color = settingsSeparatorColor(),
     )
 }
 
@@ -2681,8 +2764,11 @@ fun SettingsRow(
             .fillMaxWidth()
             .then(if (onClick != null && enabled) Modifier.clickable(onClick = onClick) else Modifier)
             .alpha(if (enabled) 1f else 0.45f)
-            .heightIn(min = 52.dp)
-            .padding(horizontal = ROW_INSET, vertical = 12.dp),
+            .heightIn(min = if (LocalIosSettingsStyle.current) 44.dp else 52.dp)
+            .padding(
+                horizontal = ROW_INSET,
+                vertical = if (LocalIosSettingsStyle.current) 11.dp else 12.dp,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (iconPainter != null) {
@@ -2705,7 +2791,7 @@ fun SettingsRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = settingsBodyStyle(),
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -2720,7 +2806,7 @@ fun SettingsRow(
             } else if (subtitle != null) {
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = settingsSecondaryStyle(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 5,
                 )
@@ -2733,7 +2819,7 @@ fun SettingsRow(
             if (value != null) {
                 Text(
                     text = value,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = settingsBodyStyle(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                 )
@@ -2768,7 +2854,7 @@ fun SettingsSubRow(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = settingsBodyStyle(),
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -2781,7 +2867,7 @@ fun SettingsSubRow(
             if (subtitle != null) {
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = settingsSecondaryStyle(),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 5,
                 )
@@ -2790,10 +2876,7 @@ fun SettingsSubRow(
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                checkedBorderColor = MaterialTheme.colorScheme.primary,
-            ),
+            colors = settingsSwitchColors(),
         )
     }
 }
@@ -2817,8 +2900,12 @@ fun Chevron() {
     Icon(
         Icons.Rounded.ChevronRight,
         contentDescription = null,
-        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-        modifier = Modifier.size(20.dp),
+        tint = if (LocalIosSettingsStyle.current) {
+            if (isSystemInDarkTheme()) IOS_CHEVRON_DARK else IOS_CHEVRON_LIGHT
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+        },
+        modifier = Modifier.size(if (LocalIosSettingsStyle.current) 14.dp else 20.dp),
     )
 }
 
@@ -2852,13 +2939,13 @@ fun SliderRow(
             Column(Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.bodyLarge,
+                    style = settingsBodyStyle(),
                     color = MaterialTheme.colorScheme.onBackground,
                 )
                 if (subtitle != null) {
                     Text(
                         text = subtitle,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = settingsSecondaryStyle(),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -2866,7 +2953,7 @@ fun SliderRow(
             Spacer(Modifier.width(12.dp))
             Text(
                 text = value,
-                style = MaterialTheme.typography.bodyLarge,
+                style = settingsBodyStyle(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -2902,13 +2989,17 @@ fun DestructiveRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(vertical = 15.dp),
+            .padding(vertical = if (LocalIosSettingsStyle.current) 11.dp else 15.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.primary,
+            style = settingsBodyStyle(),
+            color = if (LocalIosSettingsStyle.current) {
+                MaterialTheme.colorScheme.error
+            } else {
+                MaterialTheme.colorScheme.primary
+            },
         )
     }
 }
@@ -2926,20 +3017,26 @@ fun SegmentedControl(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(if (LocalIosSettingsStyle.current) 9.dp else 10.dp))
             .background(MaterialTheme.colorScheme.outline)
             // Enough of a margin for the track to read as a track. At 2dp the
             // selected pill sat all but flush against the container's own edge,
             // so the two rounded rectangles merged into one shape and the
             // control stopped looking like something with a position in it.
-            .padding(4.dp),
+            // iOS uses 2dp with radii 9/7: the white pill reads against the
+            // grey track by colour, not by gap.
+            .padding(if (LocalIosSettingsStyle.current) 2.dp else 4.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         options.forEachIndexed { index, label ->
             val chosen = index == selectedIndex
             val pill by animateColorAsState(
                 targetValue = if (chosen) {
-                    MaterialTheme.colorScheme.primary
+                    if (LocalIosSettingsStyle.current && !isSystemInDarkTheme()) {
+                        Color.White
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    }
                 } else {
                     Color.Transparent
                 },
@@ -2948,7 +3045,11 @@ fun SegmentedControl(
             )
             val labelColor by animateColorAsState(
                 targetValue = if (chosen) {
-                    MaterialTheme.colorScheme.onPrimary
+                    if (LocalIosSettingsStyle.current && !isSystemInDarkTheme()) {
+                        Color.Black
+                    } else {
+                        MaterialTheme.colorScheme.onPrimary
+                    }
                 } else {
                     MaterialTheme.colorScheme.onSurfaceVariant
                 },
@@ -2958,7 +3059,7 @@ fun SegmentedControl(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(if (LocalIosSettingsStyle.current) 7.dp else 8.dp))
                     .background(pill)
                     .clickable(enabled = enabled) {
                         if (!chosen) {
@@ -2966,12 +3067,16 @@ fun SegmentedControl(
                             onSelect(index)
                         }
                     }
-                    .padding(vertical = 9.dp),
+                    .padding(vertical = if (LocalIosSettingsStyle.current) 5.dp else 9.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = if (LocalIosSettingsStyle.current) {
+                        MaterialTheme.typography.labelMedium.copy(fontSize = 13.sp, lineHeight = 18.sp)
+                    } else {
+                        MaterialTheme.typography.labelMedium
+                    },
                     color = labelColor,
                     maxLines = 1,
                 )

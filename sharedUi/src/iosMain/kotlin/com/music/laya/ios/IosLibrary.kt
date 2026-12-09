@@ -24,8 +24,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -57,7 +55,6 @@ import com.music.laya.ui.AppUi
 import com.music.laya.ui.components.CoverPlaceholder
 import com.music.laya.ui.components.LIBRARY_GRID_SPACING
 import com.music.laya.ui.components.MessageState
-import com.music.laya.ui.components.PAGE_GUTTER
 import com.music.laya.ui.components.PullToRefresh
 import com.music.laya.ui.components.libraryGrid
 import com.music.laya.ui.components.longPressMenuClickable
@@ -67,6 +64,9 @@ import com.music.laya.ui.screens.ShelfCard
 import com.music.laya.ui.screens.localizeShelfTitle
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+
+/** The inset every Library content edge sits at on iOS, measured from the reference (20 pt). The shared `PAGE_GUTTER` stays 16 dp; this file's edges use the iOS-local value. */
+private val LIBRARY_GUTTER = 20.dp
 
 /**
  * The Library tab on iOS, in the reference music app's shape: a large title,
@@ -168,7 +168,7 @@ fun IosLibraryScreen(
                     text = stringResource(Res.string.library),
                     style = MaterialTheme.typography.displayLarge,
                     color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
+                    modifier = Modifier.padding(horizontal = LIBRARY_GUTTER, vertical = 8.dp),
                 )
             }
             item(key = "replay") { replay() }
@@ -178,34 +178,24 @@ fun IosLibraryScreen(
             // playlists kept on this device. Same handlers, same import flow.
             item(key = "playlist-actions") {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER, vertical = 4.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = LIBRARY_GUTTER, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Button(
+                    AppleButton(
                         onClick = onNewPlaylist,
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            contentColor = MaterialTheme.colorScheme.onSurface,
-                        ),
-                    ) {
-                        Icon(LayaIcons.Plus, contentDescription = null)
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(Res.string.new_playlist), maxLines = 1)
-                    }
+                        label = stringResource(Res.string.new_playlist),
+                        modifier = Modifier.weight(1f),
+                        icon = LayaIcons.Plus,
+                        style = AppleButtonStyle.Outlined,
+                    )
                     if (onImportSpotifyPlaylist != null) {
-                        Button(
+                        AppleButton(
                             onClick = onImportSpotifyPlaylist,
-                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                                contentColor = MaterialTheme.colorScheme.onSurface,
-                            ),
-                        ) {
-                            Icon(LayaIcons.Download, contentDescription = null)
-                            Spacer(Modifier.width(6.dp))
-                            Text(stringResource(Res.string.import_playlist), maxLines = 1)
-                        }
+                            label = stringResource(Res.string.import_playlist),
+                            modifier = Modifier.weight(1f),
+                            icon = LayaIcons.Download,
+                            style = AppleButtonStyle.Outlined,
+                        )
                     }
                 }
             }
@@ -318,9 +308,9 @@ fun IosLibraryScreen(
                             color = MaterialTheme.colorScheme.onBackground,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 12.dp),
+                            modifier = Modifier.padding(start = LIBRARY_GUTTER, end = LIBRARY_GUTTER, bottom = 12.dp),
                         )
-                        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER)) {
+                        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = LIBRARY_GUTTER)) {
                             val grid = libraryGrid(maxWidth)
                             Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
                                 recentAlbums.chunked(grid.columns).forEach { row ->
@@ -376,7 +366,7 @@ private fun LibrarySectionHeader(
     onShowAll: (() -> Unit)?,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER, vertical = 6.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = LIBRARY_GUTTER, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -413,7 +403,7 @@ private fun LibraryPlaylistCardRow(
     onItemLongPress: (ShelfItem) -> Unit,
 ) {
     LazyRow(
-        contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+        contentPadding = PaddingValues(horizontal = LIBRARY_GUTTER),
         horizontalArrangement = Arrangement.spacedBy(LIBRARY_GRID_SPACING),
     ) {
         items(items, key = { it.browseId ?: it.title }) { item ->
@@ -448,7 +438,7 @@ private fun LibraryBrowseRow(
                 .fillMaxWidth()
                 .heightIn(min = 54.dp)
                 .clickable(onClick = onClick)
-                .padding(horizontal = PAGE_GUTTER),
+                .padding(horizontal = LIBRARY_GUTTER),
         ) {
             if (logo != null) {
                 // A mark, not a glyph: white on dark, black on light, with
@@ -485,7 +475,7 @@ private fun LibraryBrowseRow(
         }
         if (showDivider) {
             HorizontalDivider(
-                modifier = Modifier.padding(start = PAGE_GUTTER + 24.dp + 16.dp),
+                modifier = Modifier.padding(start = LIBRARY_GUTTER + 24.dp + 16.dp),
                 thickness = 0.5.dp,
                 color = MaterialTheme.colorScheme.outline,
             )
