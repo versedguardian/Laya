@@ -44,6 +44,7 @@ import com.music.laya.data.model.KeyedMix
 import com.music.laya.data.model.ShelfItem
 import com.music.laya.data.model.UiState
 import com.music.laya.data.model.artworkAt
+import com.music.laya.sharedui.resources.Res
 import com.music.laya.sharedui.resources.ic_logo
 import com.music.laya.sharedui.resources.mixes_none
 import com.music.laya.sharedui.resources.radio_hear_nonstop

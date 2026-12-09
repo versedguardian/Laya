@@ -1909,6 +1909,7 @@ fun LayaIosApp(engine: AudioEngine, onStatusBarLight: (Boolean) -> Unit = {}) {
                                                 PlaybackSourceType.REPLAY -> { sheetMotion.close(); stack = stack + IosPage.Replay }
                                                 PlaybackSourceType.RECOGNITION -> { sheetMotion.close(); stack = stack + IosPage.Recognize }
                                                 PlaybackSourceType.QUEUE, PlaybackSourceType.SHARED_LINK -> Unit
+                                                null -> Unit
                                             }
                                         },
                                         onListenTogether = {

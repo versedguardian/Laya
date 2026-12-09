@@ -2050,6 +2050,7 @@ fun SettingsScreen(
  * shape for a confirmation that destroys data; Android/desktop keep the
  * dialog (see [SettingsScreen.destructiveConfirmsAsSheets]).
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DestructiveConfirmSheet(
     title: String,

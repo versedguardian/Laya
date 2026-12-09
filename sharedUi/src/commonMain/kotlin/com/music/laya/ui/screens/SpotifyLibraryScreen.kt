@@ -26,6 +26,7 @@ import com.music.laya.sharedui.resources.spotify_sign_in
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,6 +49,7 @@ import com.music.laya.data.settings.AppSettings
 import com.music.laya.data.spotify.SpotifyLibrary
 import com.music.laya.data.spotify.SpotifyPlaylist
 import com.music.laya.data.spotify.SpotifyTrack
+import com.music.laya.ui.components.ROW_DIVIDER_INSET
 
 /** The Library row that opens the connected Spotify account; handled by the app, not a browse page. */
 const val SPOTIFY_BROWSE_ID = "app:spotify"

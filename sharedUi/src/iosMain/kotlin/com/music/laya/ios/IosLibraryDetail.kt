@@ -10,10 +10,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.calculateBottomPadding
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.foundation.layout.calculateTopPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,6 +29,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Check
@@ -579,7 +578,7 @@ internal fun IosLibrarySongsScreen(
                         color = MaterialTheme.colorScheme.onBackground,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(horizontal = PAGE_GUTTER, top = 4.dp),
+                        modifier = Modifier.padding(start = PAGE_GUTTER, top = 4.dp, end = PAGE_GUTTER),
                     )
                     LibraryPlayShuffleRow(
                         enabled = visible.isNotEmpty(),
@@ -836,7 +835,7 @@ internal fun IosLibraryArtistsScreen(
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = PAGE_GUTTER, top = 4.dp, bottom = 12.dp),
+                    modifier = Modifier.padding(start = PAGE_GUTTER, top = 4.dp, end = PAGE_GUTTER, bottom = 12.dp),
                 )
             }
         }
@@ -949,7 +948,7 @@ internal fun IosLibraryPlaylistsScreen(
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = PAGE_GUTTER, top = 4.dp, bottom = 12.dp),
+                    modifier = Modifier.padding(start = PAGE_GUTTER, top = 4.dp, end = PAGE_GUTTER, bottom = 12.dp),
                 )
             }
         }
