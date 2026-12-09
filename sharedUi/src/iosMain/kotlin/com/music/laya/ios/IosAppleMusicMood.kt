@@ -42,6 +42,9 @@ import org.jetbrains.compose.resources.stringResource
 /** The inset every Mood content edge sits at on iOS, measured from the reference (20 pt). The shared `PAGE_GUTTER` stays 16 dp; this file's edges use the iOS-local value. */
 private val MOOD_GUTTER = 20.dp
 
+/** Shelf artwork corner on iOS, measured from the reference — the same 7 dp Home passes. */
+private val MOOD_CARD_CORNER = 7.dp
+
 /**
  * A mood / genre page on iOS: the large title, the category's own coloured
  * tile as a hero, then the playlist shelves in feed order — the reference
@@ -132,6 +135,7 @@ internal fun IosAppleMusicMoodScreen(
                                         onLongPress = null,
                                         isCurrent = isCurrent,
                                         isPlaying = isCurrent && isPlaying,
+                                        artworkCorner = MOOD_CARD_CORNER,
                                     )
                                 }
                             }

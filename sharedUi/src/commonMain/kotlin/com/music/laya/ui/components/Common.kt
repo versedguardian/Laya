@@ -48,6 +48,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -91,6 +92,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.TextUnit
 import coil3.compose.AsyncImage
 import com.music.laya.data.model.ROW_ART_PX
 import com.music.laya.data.model.Song
@@ -131,6 +133,56 @@ val TRACK_NUMBER_WIDTH = 24.dp
 
 /** Where a divider under a numbered row starts: at its title, past the number. */
 val NUMBERED_ROW_DIVIDER_INSET = PAGE_GUTTER + TRACK_NUMBER_WIDTH + PAGE_GUTTER
+
+/**
+ * The content metrics that differ between the shared screens and the iOS
+ * restyle, read by the shared rows, cards and skeletons so they render the
+ * iOS measurements without an iOS-only replacement of each one. The default
+ * is the shared screens' own values, so Android and desktop render exactly
+ * as before; the iOS theme provides the iOS values.
+ *
+ * - [songArtworkSize]: the song-row artwork — 48 pt on iOS (measured from
+ *   the reference Songs list and Search results), 52 dp on the shared screens.
+ * - [contentGutter]: the page-edge inset the rows, cards and skeletons sit
+ *   at — 20 pt on iOS, the shared 16 dp elsewhere.
+ * - [showSongDuration]: whether a row shows its duration text. No reference
+ *   row carries one; the shared screens do.
+ * - [heroCardFraction], [heroCardMaxWidth], [heroCardRatio],
+ *   [heroCardCorner]: the lead-shelf card — 0.63 / 280 dp / 0.75 / 15 dp on
+ *   iOS, the shared 0.70 / 320 dp / 0.92 / 18 dp elsewhere.
+ * - [shelfCardWidth], [shelfCardCorner]: the shelf card — 180 dp / 7 dp on
+ *   iOS, the shared 150 dp / 12 dp elsewhere.
+ * - [cardRowSpacing]: the gap between cards in a sideways row — 12 dp on
+ *   iOS, the shared 14 dp elsewhere.
+ */
+data class IosContentMetrics(
+    val songArtworkSize: Dp,
+    val contentGutter: Dp,
+    val showSongDuration: Boolean,
+    val heroCardFraction: Float,
+    val heroCardMaxWidth: Dp,
+    val heroCardRatio: Float,
+    val heroCardCorner: Dp,
+    val shelfCardWidth: Dp,
+    val shelfCardCorner: Dp,
+    val cardRowSpacing: Dp,
+)
+
+/** The metrics above; the iOS theme provides the iOS values. */
+val LocalIosContentMetrics = staticCompositionLocalOf {
+    IosContentMetrics(
+        songArtworkSize = 52.dp,
+        contentGutter = PAGE_GUTTER,
+        showSongDuration = true,
+        heroCardFraction = HERO_CARD_FRACTION,
+        heroCardMaxWidth = HERO_CARD_MAX_WIDTH,
+        heroCardRatio = HERO_CARD_RATIO,
+        heroCardCorner = 18.dp,
+        shelfCardWidth = SHELF_CARD_WIDTH,
+        shelfCardCorner = 12.dp,
+        cardRowSpacing = 14.dp,
+    )
+}
 
 /**
  * How wide the floating bars at the foot of the page — the tab bar and the mini
@@ -521,6 +573,8 @@ private fun SongRowContent(
     showSourceQuality: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
 ) {
+    val metrics = LocalIosContentMetrics.current
+
     val titleColor by animateColorAsState(
         targetValue = if (isCurrent) activeTint else MaterialTheme.colorScheme.onBackground,
         label = "song row title",
@@ -540,7 +594,7 @@ private fun SongRowContent(
             .background(activeBackground)
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onMore ?: onLongPress)
-            .padding(horizontal = PAGE_GUTTER, vertical = 4.dp),
+            .padding(horizontal = metrics.contentGutter, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (trackNumber != null) {
@@ -548,7 +602,7 @@ private fun SongRowContent(
             // [TRACK_NUMBER_WIDTH]). Same height as the artwork, so rows stay
             // level.
             Box(
-                Modifier.width(TRACK_NUMBER_WIDTH).height(52.dp),
+                Modifier.width(TRACK_NUMBER_WIDTH).height(metrics.songArtworkSize),
                 contentAlignment = Alignment.Center,
             ) {
                 if (searchPlayingStyle && isCurrent && isPlaying) {
@@ -563,14 +617,17 @@ private fun SongRowContent(
                 } else {
                     Text(
                         text = "$trackNumber",
-                        style = MaterialTheme.typography.bodyLarge,
+                        // The number matches the title's size (Callout 16);
+                        // the shared theme's bodyLarge is already 16 sp, so
+                        // this changes nothing on Android.
+                        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp),
                         color = subtitleColor,
                         maxLines = 1,
                     )
                 }
             }
         } else {
-            Box(Modifier.size(52.dp)) {
+            Box(Modifier.size(metrics.songArtworkSize)) {
                 AsyncImage(
                     model = com.music.laya.ui.player.rememberRemoteArtworkUrl(song)?.artworkAt(ROW_ART_PX),
                     contentDescription = null,
@@ -588,11 +645,14 @@ private fun SongRowContent(
         // A number is followed by the page gutter again, so the gap from the
         // screen edge to the number and from the number to the title match,
         // whatever its digit count.
-        Spacer(Modifier.width(if (trackNumber == null) 14.dp else PAGE_GUTTER))
+        Spacer(Modifier.width(if (trackNumber == null) 14.dp else metrics.contentGutter))
         Column(Modifier.weight(1f)) {
             ExplicitSongTitle(
                 song = song,
-                style = MaterialTheme.typography.titleMedium,
+                // Callout 16, measured from the reference Songs list. The
+                // shared theme's titleMedium is already 16 sp, so this
+                // changes nothing on Android; it takes iOS from 17 sp down.
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp),
                 color = titleColor,
             )
             Spacer(Modifier.height(2.dp))
@@ -606,12 +666,15 @@ private fun SongRowContent(
                     SourceQualityBadge(
                         quality = quality,
                         color = subtitleColor,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
                     )
                 }
                 Text(
                     text = if (quality != null && subtitle.isNotEmpty()) " · $subtitle" else subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
+                    // 14 pt, measured from the reference Songs list. The
+                    // shared theme's bodyMedium is already 14 sp, so this
+                    // changes nothing on Android; it takes iOS from 15 sp down.
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
                     color = subtitleColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -646,7 +709,10 @@ private fun SongRowContent(
                 strokeWidth = 2.dp,
                 color = subtitleColor,
             )
-        } else {
+        } else if (metrics.showSongDuration) {
+            // No reference row carries a duration — not in Search, not in
+            // the library Songs list, not in a track list — so iOS hides
+            // it; the shared screens keep showing it.
             song.durationText?.let {
                 Spacer(Modifier.width(8.dp))
                 Text(

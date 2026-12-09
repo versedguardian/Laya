@@ -1,6 +1,7 @@
 package com.music.laya.ios
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Row
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -19,8 +21,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -186,8 +191,10 @@ internal object IosSpotify {
 internal fun IosSpotifyLoginScreen(onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     var sent = false
+    var loaded by remember { mutableStateOf(false) }
     val delegate = remember {
         NavDelegate { url ->
+            loaded = true
             if (!sent && url?.startsWith("https://open.spotify.com") == true) scope.launch {
                 val token = IosAuth.cookieHeader("open.spotify.com")?.split(";")?.map { it.trim() }
                     ?.firstOrNull { it.startsWith("sp_dc=") }?.substringAfter("=")?.takeIf { it.isNotBlank() }
@@ -214,7 +221,12 @@ internal fun IosSpotifyLoginScreen(onClose: () -> Unit) {
                     style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
                 )
             }
-            UIKitView(factory = { webView }, modifier = Modifier.fillMaxSize())
+            Box(Modifier.fillMaxSize()) {
+                UIKitView(factory = { webView }, modifier = Modifier.fillMaxSize())
+                if (!loaded) {
+                    CircularProgressIndicator(Modifier.align(Alignment.Center))
+                }
+            }
         }
     }
 }

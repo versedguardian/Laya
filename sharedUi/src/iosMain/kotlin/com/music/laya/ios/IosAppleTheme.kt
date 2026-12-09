@@ -3,9 +3,13 @@ package com.music.laya.ios
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
+import com.music.laya.ui.components.IosContentMetrics
+import com.music.laya.ui.components.LocalIosContentMetrics
 
 /**
  * The iOS-only visual-system override: Apple system colors and Apple Dynamic
@@ -135,9 +139,30 @@ internal fun AppleTheme(
         bodyLarge = baseType.bodyLarge.copy(fontSize = 17.sp),
         bodyMedium = baseType.bodyMedium.copy(fontSize = 15.sp),
     )
-    MaterialTheme(
-        colorScheme = appleColors,
-        typography = appleTypography,
-        content = content,
-    )
+    // The iOS content metrics (patch 53) ride with the theme: every iOS
+    // screen reads them from here, so the shared rows, cards and skeletons
+    // render the iOS measurements without an iOS-only replacement of each
+    // one. The values are the reference measurements — the hero and shelf
+    // figures match the Home screen's own constants, which stay that
+    // screen's source of truth for its own layout.
+    CompositionLocalProvider(
+        LocalIosContentMetrics provides IosContentMetrics(
+            songArtworkSize = 48.dp,
+            contentGutter = 20.dp,
+            showSongDuration = false,
+            heroCardFraction = 0.63f,
+            heroCardMaxWidth = 280.dp,
+            heroCardRatio = 0.75f,
+            heroCardCorner = 15.dp,
+            shelfCardWidth = 180.dp,
+            shelfCardCorner = 7.dp,
+            cardRowSpacing = 12.dp,
+        ),
+    ) {
+        MaterialTheme(
+            colorScheme = appleColors,
+            typography = appleTypography,
+            content = content,
+        )
+    }
 }

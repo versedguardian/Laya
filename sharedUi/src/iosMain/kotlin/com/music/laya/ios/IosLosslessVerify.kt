@@ -94,13 +94,14 @@ internal fun IosLosslessVerifyScreen(provider: LosslessProvider, onClose: () -> 
     val scope = rememberCoroutineScope()
     val failedText = stringResource(Res.string.lossless_verify_failed)
     val unreachableText = stringResource(Res.string.lossless_verify_unreachable)
+    val finishingText = stringResource(Res.string.lossless_finishing)
     var status by remember { mutableStateOf("") }
     var finishing by remember { mutableStateOf(false) }
     val onCallback: (String) -> Unit = { url ->
         val grant = ZarzSession.grantFrom(url) ?: url.takeIf { it.startsWith("gr_") }
         if (grant != null && !finishing) {
             finishing = true
-            status = "Finishing…"
+            status = finishingText
             scope.launch {
                 runCatching { provider.session.completeGrant(grant) }
                     .onSuccess { onClose() }

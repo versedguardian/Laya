@@ -157,7 +157,7 @@ private val SLEEVE_SHAPE = RoundedCornerShape(12.dp)
 private val SLEEVE_SHADOW = 18.dp
 
 /** Shuffle and Add to Library either side of the release page's Play pill. */
-private val RELEASE_SIDE_BUTTON = 50.dp
+private val RELEASE_SIDE_BUTTON = 40.dp
 private val RELEASE_ACTION_GAP = 14.dp
 
 /** Past this the Play pill stops growing, so a tablet doesn't get a bar. */
@@ -328,7 +328,7 @@ internal fun IosArtistDetailScreen(
                     }
 
                     when (val state = page.songs) {
-                        is UiState.Loading -> detailSkeleton(isArtist = true)
+                        is UiState.Loading -> detailSkeleton(isArtist = true, iosActions = true)
                         is UiState.Error -> item(key = "error") {
                             MessageState(
                                 message = state.message,
@@ -553,7 +553,7 @@ internal fun IosReleaseDetailScreen(
                     }
 
                     when (val state = page.songs) {
-                        is UiState.Loading -> detailSkeleton(isArtist = false)
+                        is UiState.Loading -> detailSkeleton(isArtist = false, iosActions = true)
                         is UiState.Error -> item(key = "error") {
                             MessageState(
                                 message = state.message,
@@ -1438,12 +1438,12 @@ private fun TopSongRow(
         Column(Modifier.weight(1f)) {
             ExplicitSongTitle(
                 song = song,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp),
                 color = if (isCurrent) palette.accent else palette.onBackground,
             )
             Text(
                 text = song.albumName?.takeIf { it.isNotBlank() } ?: song.artist,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
                 color = palette.onBackgroundVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -1502,13 +1502,13 @@ private fun SuggestedDetailRow(
         Column(Modifier.weight(1f)) {
             ExplicitSongTitle(
                 song = song,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp),
                 color = if (isCurrent) palette.accent else palette.onBackground,
             )
             Spacer(Modifier.height(2.dp))
             Text(
                 text = song.artist,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
                 color = palette.onBackgroundVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

@@ -1,17 +1,20 @@
 package com.music.laya.ios
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -28,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.UIKitView
 import com.music.laya.auth.normalizeDataSyncId
 import com.music.laya.sharedui.resources.Res
@@ -147,19 +151,24 @@ internal fun IosLoginScreen(onClose: () -> Unit) {
                     if (pageReady) {
                         Text(
                             stringResource(if (failed) Res.string.profile_unavailable else Res.string.switch_profile_hint),
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 2,
                         )
                     }
                 }
                 if (pageReady) {
-                    TextButton(onClick = { confirm() }, enabled = !checking) {
-                        Text(stringResource(if (checking) Res.string.checking else Res.string.use_this_profile))
+                    TextButton(onClick = { confirm() }, enabled = !checking, modifier = Modifier.heightIn(min = 44.dp)) {
+                        Text(stringResource(if (checking) Res.string.checking else Res.string.use_this_profile), style = MaterialTheme.typography.bodyLarge)
                     }
                 }
             }
-            UIKitView(factory = { webView }, modifier = Modifier.fillMaxSize())
+            Box(Modifier.fillMaxSize()) {
+                UIKitView(factory = { webView }, modifier = Modifier.fillMaxSize())
+                if (!pageReady) {
+                    CircularProgressIndicator(Modifier.align(Alignment.Center))
+                }
+            }
         }
     }
 }

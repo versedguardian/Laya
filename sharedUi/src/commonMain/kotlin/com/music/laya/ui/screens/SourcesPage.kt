@@ -214,8 +214,9 @@ fun SourcesPage(
                 title = stringResource(Res.string.add_addon),
                 subtitle = stringResource(Res.string.add_addon_detail),
                 onClick = { editing = SourceConfig(kind = SourceKind.ADDON) },
-                trailing = {},
             )
+@@ END
+
         }
         Spacer(Modifier.height(32.dp))
     }
@@ -302,9 +303,11 @@ private fun AddonEditor(config: SourceConfig, onDismiss: () -> Unit) {
             MaterialTheme.colorScheme.background
         },
     ) {
-        Column(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, bottom = 24.dp)) {
+        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
             Text(
                 text = if (isNew) stringResource(Res.string.add_addon) else config.displayName,
+@@ END
+
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.padding(bottom = 14.dp),
@@ -340,19 +343,24 @@ private fun AddonEditor(config: SourceConfig, onDismiss: () -> Unit) {
                     Text(
                         stringResource(if (busy) Res.string.testing else Res.string.test),
                         style = settingsBodyStyle(),
+                        color = settingsLinkColor(),
                     )
                 }
+@@ END
+
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = onDismiss, enabled = !busy) {
-                    Text(stringResource(Res.string.cancel), style = settingsBodyStyle())
+                    Text(stringResource(Res.string.cancel), style = settingsBodyStyle(), color = settingsLinkColor())
                 }
                 TextButton(onClick = { run(thenSave = true) }, enabled = baseUrl.isNotBlank() && !busy) {
                     Text(
                         stringResource(Res.string.save),
                         style = settingsBodyStyle(),
+                        color = settingsLinkColor(),
                         fontWeight = if (LocalIosSettingsStyle.current) FontWeight.SemiBold else FontWeight.Normal,
                     )
                 }
+@@ END
             }
             // Red, on its own row: removing a source is the destructive act
             // here, and it reads as one rather than as a third peer of

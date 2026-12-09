@@ -40,6 +40,9 @@ import org.jetbrains.compose.resources.stringResource
 /** The inset every Show All content edge sits at on iOS, measured from the reference (20 pt). The shared `PAGE_GUTTER` stays 16 dp; this file's edges use the iOS-local value. */
 private val SHOW_ALL_GUTTER = 20.dp
 
+/** Shelf artwork corner on iOS, measured from the reference — the same 7 dp Home passes. */
+private val SHOW_ALL_CARD_CORNER = 7.dp
+
 /**
  * A shelf's full list on iOS: the large title, then the same cards the
  * shelf's preview row shows, at the same grid width, run down the screen
@@ -117,6 +120,7 @@ internal fun IosAppleMusicShowAllScreen(
                     isPinned = item.browseId != null && item.browseId in pinnedPlaylists,
                     isCurrent = isCurrent,
                     isPlaying = isCurrent && isPlaying,
+                    artworkCorner = SHOW_ALL_CARD_CORNER,
                 )
             }
             if (sortedShelf.items.isEmpty() && onNewPlaylist == null) {

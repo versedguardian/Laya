@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
@@ -42,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.runtime.collectAsState
 import com.music.laya.data.settings.AppSettings
+import com.music.laya.ui.components.LocalLiquidGlassEnabled
 import com.music.laya.ui.haptics.Haptic
 import com.music.laya.ui.haptics.rememberHaptics
 
@@ -77,7 +79,18 @@ private fun DialHeading(title: String) {
  * chosen. The row scrolls the chosen chip into view.
  */
 @Composable
-fun HomeCategoryChips(chips: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun HomeCategoryChips(
+    chips: List<String>,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    /** The chip's shape; the reference chips are fully rounded (stadium), so iOS passes one. */
+    chipShape: Shape = WashChipShape,
+    /** Alpha of the selected chip's fill; iOS passes 1f for the reference's solid white. */
+    selectedFillAlpha: Float = WashChipFill,
+    /** Alpha of an unselected chip's fill; iOS passes 0.17f for the reference's mid-grey. */
+    unselectedFillAlpha: Float = 0.10f,
+) {
     val rowState = rememberLazyListState()
     LaunchedEffect(chips, selected) {
         if (selected in chips.indices) rowState.animateScrollToItem(selected)
@@ -90,7 +103,14 @@ fun HomeCategoryChips(chips: List<String>, selected: Int, onSelect: (Int) -> Uni
         modifier = modifier.fillMaxWidth(),
     ) {
         itemsIndexed(chips) { index, title ->
-            WashChip(title, index == selected) { onSelect(index) }
+            WashChip(
+                label = title,
+                selected = index == selected,
+                onClick = { onSelect(index) },
+                shape = chipShape,
+                selectedFillAlpha = selectedFillAlpha,
+                unselectedFillAlpha = unselectedFillAlpha,
+            )
         }
     }
 }
@@ -101,12 +121,19 @@ private const val WashChipFillMs = 240
 private const val WashChipPressScale = 0.88f
 
 @Composable
-private fun WashChip(label: String, selected: Boolean, onClick: () -> Unit) {
+private fun WashChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    shape: Shape = WashChipShape,
+    selectedFillAlpha: Float = WashChipFill,
+    unselectedFillAlpha: Float = 0.10f,
+) {
     val haptics = rememberHaptics()
     val colors = MaterialTheme.colorScheme
     val accent = colors.primary
     val fill by animateColorAsState(
-        if (selected) accent.copy(alpha = WashChipFill) else colors.onSurface.copy(alpha = 0.10f),
+        if (selected) accent.copy(alpha = selectedFillAlpha) else colors.onSurface.copy(alpha = unselectedFillAlpha),
         tween(WashChipFillMs), label = "washChipFill",
     )
     val ink by animateColorAsState(
@@ -129,7 +156,7 @@ private fun WashChip(label: String, selected: Boolean, onClick: () -> Unit) {
     }
     Box(
         Modifier
-            .heightIn(min = 48.dp)
+            .heightIn(min = if (LocalLiquidGlassEnabled.current) 36.dp else 48.dp)
             .selectable(selected = selected, role = Role.Tab) {
                 haptics.play(Haptic.Select)
                 onClick()
@@ -139,7 +166,7 @@ private fun WashChip(label: String, selected: Boolean, onClick: () -> Unit) {
         Box(
             Modifier
                 .graphicsLayer { scaleX = scale.value; scaleY = scale.value }
-                .clip(WashChipShape)
+                .clip(shape)
                 .background(fill)
                 .padding(horizontal = 14.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center,

@@ -1,10 +1,16 @@
 package com.music.laya.ios
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -30,6 +36,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /** The party server's address: Test probes it, Save switches to it (falling back if it is down), and it is locked while a party is live on it. */
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 internal fun IosPartyServerEditor(onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     val customServer by ListenTogether.customServerUrl.collectAsState()
@@ -82,11 +89,10 @@ internal fun IosPartyServerEditor(onDismiss: () -> Unit) {
         }
     }
 
-    AlertDialog(
-        onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text(stringResource(Res.string.listen_together_custom_server)) },
-        text = {
-            Column {
+    ModalBottomSheet(onDismissRequest = { if (!busy) onDismiss() }) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp)) {
+            SheetTitle(stringResource(Res.string.listen_together_custom_server))
+            Column(Modifier.padding(horizontal = 16.dp)) {
                 Text(
                     status?.first ?: stringResource(Res.string.listen_together_custom_server_footer),
                     color = if (status?.second == false) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
@@ -99,13 +105,12 @@ internal fun IosPartyServerEditor(onDismiss: () -> Unit) {
                     enabled = !busy,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 )
-                TextButton(onClick = ::test, enabled = input.isNotBlank() && !busy) {
-                    Text(stringResource(if (busy) Res.string.testing else Res.string.test))
-                }
             }
-        },
-        confirmButton = { TextButton(onClick = ::save, enabled = input.isNotBlank() && !busy) { Text(stringResource(Res.string.save)) } },
-        dismissButton = {
+            Spacer(Modifier.height(12.dp))
+            AppleButton(onClick = ::save, label = stringResource(Res.string.save), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), enabled = input.isNotBlank() && !busy)
+            TextButton(onClick = ::test, enabled = input.isNotBlank() && !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
+                Text(stringResource(if (busy) Res.string.testing else Res.string.test), style = MaterialTheme.typography.bodyLarge)
+            }
             if (customServer.isNotBlank() && !party.inParty) {
                 TextButton(onClick = {
                     busy = true
@@ -115,10 +120,15 @@ internal fun IosPartyServerEditor(onDismiss: () -> Unit) {
                         IosPlayerHost.showMessage(getString(Res.string.listen_together_switched_to_default))
                         onDismiss()
                     }
-                }, enabled = !busy) { Text(stringResource(Res.string.listen_together_remove_server)) }
+                }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
+                    Text(stringResource(Res.string.listen_together_remove_server), style = MaterialTheme.typography.bodyLarge)
+                }
             } else {
-                TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(Res.string.cancel)) }
+                TextButton(onClick = onDismiss, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
+                    Text(stringResource(Res.string.cancel), style = MaterialTheme.typography.bodyLarge)
+                }
             }
-        },
-    )
+            Spacer(Modifier.height(4.dp))
+        }
+    }
 }

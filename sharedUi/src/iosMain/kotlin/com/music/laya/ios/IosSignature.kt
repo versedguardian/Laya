@@ -1,10 +1,16 @@
 package com.music.laya.ios
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -52,6 +58,7 @@ internal object IosDetailHost : DetailHost {
 
 /** Port of Android's SignatureApiEditor: saves only once `GET /v1/health` answers 2xx; blank forgets the provider. */
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 internal fun IosSignatureApiEditor(onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     // The saved address only: the built-in one is never put in front of the listener.
@@ -82,11 +89,10 @@ internal fun IosSignatureApiEditor(onDismiss: () -> Unit) {
         }
     }
 
-    AlertDialog(
-        onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text(stringResource(Res.string.artist_signatures_url)) },
-        text = {
-            Column {
+    ModalBottomSheet(onDismissRequest = { if (!busy) onDismiss() }) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp)) {
+            SheetTitle(stringResource(Res.string.artist_signatures_url))
+            Column(Modifier.padding(horizontal = 16.dp)) {
                 Text(
                     status?.first ?: stringResource(Res.string.artist_signatures_subtitle),
                     color = if (status?.second == false) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
@@ -100,19 +106,23 @@ internal fun IosSignatureApiEditor(onDismiss: () -> Unit) {
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 )
             }
-        },
-        confirmButton = { TextButton(onClick = ::save, enabled = input.isNotBlank() && !busy) { Text(stringResource(Res.string.save)) } },
-        dismissButton = {
+            Spacer(Modifier.height(12.dp))
+            AppleButton(onClick = ::save, label = stringResource(Res.string.save), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), enabled = input.isNotBlank() && !busy)
             // Removing a saved server goes back to the built-in one.
             if (stored.isNotBlank()) {
                 TextButton(onClick = {
                     AppSettings.setSignatureApiUrl("")
                     ArtistSignatureRepository.clear()
                     onDismiss()
-                }, enabled = !busy) { Text(stringResource(Res.string.remove)) }
+                }, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
+                    Text(stringResource(Res.string.remove), style = MaterialTheme.typography.bodyLarge)
+                }
             } else {
-                TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(Res.string.cancel)) }
+                TextButton(onClick = onDismiss, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
+                    Text(stringResource(Res.string.cancel), style = MaterialTheme.typography.bodyLarge)
+                }
             }
-        },
-    )
+            Spacer(Modifier.height(4.dp))
+        }
+    }
 }

@@ -1,13 +1,18 @@
 package com.music.laya.ios
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -47,6 +52,7 @@ import org.jetbrains.compose.resources.stringResource
  * songs on YouTube Music, create a private playlist on the signed-in account. [onImported] gets the new browse id.
  */
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 internal fun IosSpotifyImportDialog(onImported: (browseId: String, title: String, count: Int) -> Unit, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     var link by remember { mutableStateOf("") }
@@ -84,17 +90,16 @@ internal fun IosSpotifyImportDialog(onImported: (browseId: String, title: String
     }
 
     val missed = unmatched
-    AlertDialog(
-        onDismissRequest = { if (!working) onDismiss() },
-        title = { Text(stringResource(Res.string.spotify_import_title)) },
-        text = {
-            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+    ModalBottomSheet(onDismissRequest = { if (!working) onDismiss() }) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp)) {
+            SheetTitle(stringResource(Res.string.spotify_import_title))
+            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
                 if (missed != null) {
                     Text(stringResource(Res.string.spotify_import_unmatched, missed.size), Modifier.padding(bottom = 8.dp))
                     missed.forEach {
                         Text(
                             if (it.artist.isBlank()) it.title else "${it.title} · ${it.artist}",
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -113,13 +118,14 @@ internal fun IosSpotifyImportDialog(onImported: (browseId: String, title: String
                     )
                 }
             }
-        },
-        confirmButton = {
-            if (missed != null) TextButton(onClick = onDismiss) { Text(stringResource(Res.string.close)) }
-            else TextButton(onClick = ::start, enabled = link.isNotBlank() && !working) { Text(stringResource(Res.string.spotify_import_button)) }
-        },
-        dismissButton = {
-            if (missed == null) TextButton(onClick = onDismiss, enabled = !working) { Text(stringResource(Res.string.cancel)) }
-        },
-    )
+            Spacer(Modifier.height(12.dp))
+            if (missed != null) {
+                AppleButton(onClick = onDismiss, label = stringResource(Res.string.close), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
+            } else {
+                AppleButton(onClick = ::start, label = stringResource(Res.string.spotify_import_button), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), enabled = link.isNotBlank() && !working)
+                TextButton(onClick = onDismiss, enabled = !working, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)) { Text(stringResource(Res.string.cancel), style = MaterialTheme.typography.bodyLarge) }
+            }
+            Spacer(Modifier.height(4.dp))
+        }
+    }
 }

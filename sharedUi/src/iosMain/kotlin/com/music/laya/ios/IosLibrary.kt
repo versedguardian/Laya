@@ -29,7 +29,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,6 +40,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.music.laya.data.YtMusicRepository
@@ -359,14 +359,27 @@ private const val LIBRARY_ROW_MAX_ITEMS = 5
 /** The "Recently Added" grid never shows past this many albums. */
 private const val RECENTLY_ADDED_MAX = 6
 
-/** A section heading with an optional "Show all" — the page's own, larger than the shared shelf heading. */
+/** A section heading: a bold 20 pt title with a chevron to the full list, as the home feed's headings are — the reference library page carries no "Show all" text button, and the chevron is the heading pattern every other tab uses. The whole heading is the tap target when it opens a list. */
 @Composable
 private fun LibrarySectionHeader(
     title: String,
     onShowAll: (() -> Unit)?,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = LIBRARY_GUTTER, vertical = 6.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = LIBRARY_GUTTER)
+            .padding(top = 4.dp, bottom = 14.dp)
+            .then(
+                if (onShowAll != null) {
+                    Modifier.clickable(
+                        onClickLabel = stringResource(Res.string.show_all),
+                        onClick = onShowAll,
+                    )
+                } else {
+                    Modifier
+                },
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -379,21 +392,18 @@ private fun LibrarySectionHeader(
             modifier = Modifier.weight(1f),
         )
         if (onShowAll != null) {
-            TextButton(
-                onClick = onShowAll,
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
-            ) {
-                Text(
-                    text = stringResource(Res.string.show_all),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
+            Spacer(Modifier.width(4.dp))
+            Icon(
+                imageVector = LayaIcons.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp),
+            )
         }
     }
 }
 
-/** One sideways-scrolling row of playlist cards, capped like the shared shelf row. */
+/** One sideways-scrolling row of playlist cards, capped like the shared shelf row — and sized like the Home tab's shelf cards, so the same card type does not shrink when the tab changes. */
 @Composable
 private fun LibraryPlaylistCardRow(
     items: List<ShelfItem>,
@@ -402,17 +412,27 @@ private fun LibraryPlaylistCardRow(
     onItemClick: (ShelfItem) -> Unit,
     onItemLongPress: (ShelfItem) -> Unit,
 ) {
-    LazyRow(
-        contentPadding = PaddingValues(horizontal = LIBRARY_GUTTER),
-        horizontalArrangement = Arrangement.spacedBy(LIBRARY_GRID_SPACING),
-    ) {
-        items(items, key = { it.browseId ?: it.title }) { item ->
-            ShelfCard(
-                item = item,
-                onClick = { onItemClick(item) },
-                onLongPress = { onItemLongPress(item) },
-                isPinned = showPinned && item.browseId != null && item.browseId in pinnedPlaylists,
-            )
+    // The Home shelf's width: 0.41 of the row, capped at 180 dp (see
+    // IosAppleMusicHome's shelfCardWidthIos, which is private to that file).
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val cardWidth = minOf(maxWidth * 0.41f, 180.dp)
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = LIBRARY_GUTTER),
+            horizontalArrangement = Arrangement.spacedBy(LIBRARY_GRID_SPACING),
+        ) {
+            items(items, key = { it.browseId ?: it.title }) { item ->
+                ShelfCard(
+                    item = item,
+                    onClick = { onItemClick(item) },
+                    onLongPress = { onItemLongPress(item) },
+                    modifier = Modifier.width(cardWidth),
+                    artworkCorner = 7.dp,
+                    titleFontSize = 16.sp,
+                    subtitleFontSize = 14.sp,
+                    showArtworkBorder = false,
+                    isPinned = showPinned && item.browseId != null && item.browseId in pinnedPlaylists,
+                )
+            }
         }
     }
 }
@@ -496,7 +516,7 @@ internal fun LibraryAlbumCard(
     ) {
         val art = item.thumbnailUrl?.artworkAt(544)
         BoxWithConstraints(
-            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(12.dp)),
+            modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(7.dp)),
         ) {
             CoverPlaceholder(Icons.Rounded.Album, Modifier.matchParentSize())
             if (art != null) {
@@ -505,7 +525,9 @@ internal fun LibraryAlbumCard(
         }
         Text(
             text = item.title,
-            style = MaterialTheme.typography.bodyLarge,
+            // 16 pt, as the reference grid titles are; the theme's
+            // bodyLarge is 17 sp on iOS.
+            style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp),
             color = MaterialTheme.colorScheme.onBackground,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -513,7 +535,9 @@ internal fun LibraryAlbumCard(
         )
         Text(
             text = item.subtitle,
-            style = MaterialTheme.typography.bodySmall,
+            // 14 pt, as the reference grid artist lines are; the theme's
+            // bodySmall is 12 sp.
+            style = MaterialTheme.typography.bodySmall.copy(fontSize = 14.sp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

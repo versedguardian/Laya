@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
@@ -58,6 +59,12 @@ fun SearchField(
     shape: Shape = RoundedCornerShape(11.dp),
     /** Drawn at the very end, after the clear button — the voice search mic. */
     trailing: (@Composable () -> Unit)? = null,
+    /**
+     * The field's fill. Null keeps the shared surfaceVariant; the settings
+     * page passes its card fill so the field stays visible against the
+     * grouped page (patch 14 moves that page to the same grey).
+     */
+    containerColor: Color? = null,
 ) {
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -72,7 +79,7 @@ fun SearchField(
             .fillMaxWidth()
             // Fixed height prevents the row from growing when text is entered
             .height(46.dp)
-            .background(MaterialTheme.colorScheme.surfaceVariant, shape)
+            .background(containerColor ?: MaterialTheme.colorScheme.surfaceVariant, shape)
             // Asymmetric: the magnifier is a button now and wants a real touch
             // target, so it's given the room by pulling the field's own start
             // padding in rather than by pushing the glyph and the text along.

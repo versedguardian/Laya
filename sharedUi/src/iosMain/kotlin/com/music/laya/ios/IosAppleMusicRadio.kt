@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.music.laya.data.model.HEADER_ART_PX
 import com.music.laya.data.model.HomeShelf
@@ -239,6 +240,9 @@ private fun RadioSectionHeader(title: String) {
     Text(
         text = title,
         style = MaterialTheme.typography.titleLarge,
+        // Bold, as every other iOS tab's section header is; the theme's
+        // titleLarge is Semibold, so the weight is set here.
+        fontWeight = FontWeight.Bold,
         color = MaterialTheme.colorScheme.onBackground,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
@@ -311,12 +315,11 @@ private fun RadioHeroCard(
                 .fillMaxWidth()
                 .aspectRatio(HERO_ASPECT)
                 .clip(shape)
-                .thumbnailBorder(shape)
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         )
         Text(
             text = item.title,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp),
             color = MaterialTheme.colorScheme.onBackground,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -326,7 +329,7 @@ private fun RadioHeroCard(
         )
         Text(
             text = stringResource(Res.string.radio_listen_now),
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -399,7 +402,6 @@ private fun RadioStationTile(
         modifier = modifier
             .aspectRatio(1f)
             .clip(shape)
-            .thumbnailBorder(shape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress),
@@ -515,7 +517,6 @@ private fun RadioOnAirNow(
                     .fillMaxWidth()
                     .aspectRatio(ON_AIR_ASPECT)
                     .clip(shape)
-                    .thumbnailBorder(shape)
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             ) {
                 AsyncImage(
@@ -556,6 +557,7 @@ private fun RadioOnAirNow(
             Text(
                 text = item.title,
                 style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -566,7 +568,7 @@ private fun RadioOnAirNow(
             if (item.subtitle.isNotBlank()) {
                 Text(
                     text = item.subtitle,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,

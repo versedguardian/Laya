@@ -55,6 +55,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cached
 import androidx.compose.material.icons.rounded.Folder
@@ -1032,13 +1033,29 @@ internal fun Shelf(
     leadingCard: (@Composable () -> Unit)? = null,
     currentSong: Song? = null,
     isPlaying: Boolean = false,
+    /** Width of each card; the shared fixed size unless the caller measures its own (iOS: 0.41 of the row, capped at 180 dp). */
+    cardWidth: Dp = SHELF_CARD_WIDTH,
+    /** Corner radius of the cards' artwork; iOS passes its own measured 7 dp. */
+    artworkCorner: Dp = 12.dp,
+    /** Inset the row's content sits at; iOS passes its own 20 pt gutter. */
+    contentGutter: Dp = PAGE_GUTTER,
+    /** Gap between cards; iOS passes 12 dp. */
+    cardSpacing: Dp = 14.dp,
+    /** Title size override for the cards; null keeps the card's own. iOS passes 16 sp. */
+    titleFontSize: TextUnit? = null,
+    /** Subtitle size override for the cards; null keeps the card's own. iOS passes 14 sp. */
+    subtitleFontSize: TextUnit? = null,
+    /** Whether the cards draw the artwork hairline; iOS passes false. */
+    showArtworkBorder: Boolean = true,
+    /** Replaces the shared section header (22 pt); null keeps it. iOS passes its own 20 pt bold header. */
+    header: (@Composable () -> Unit)? = null,
 ) {
     Column(Modifier.padding(bottom = 26.dp)) {
-        SectionHeader(shelf.title, shelf.subtitle)
+        if (header != null) header() else SectionHeader(shelf.title, shelf.subtitle)
         val isCurrentItem = shelf.items.playingItemMatcher(currentSong)
         ShelfRow(
-            contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(horizontal = contentGutter),
+            horizontalArrangement = Arrangement.spacedBy(cardSpacing),
         ) {
             leadingCard?.let { card -> item(key = "leading") { card() } }
             items(shelf.items) { item ->
@@ -1046,6 +1063,11 @@ internal fun Shelf(
                     item = item,
                     onClick = { onItemClick(item) },
                     onLongPress = onItemLongPress?.let { { it(item) } },
+                    modifier = Modifier.width(cardWidth),
+                    artworkCorner = artworkCorner,
+                    titleFontSize = titleFontSize,
+                    subtitleFontSize = subtitleFontSize,
+                    showArtworkBorder = showArtworkBorder,
                     isCurrent = isCurrentItem(item),
                     isPlaying = isCurrentItem(item) && isPlaying,
                 )
@@ -1159,6 +1181,12 @@ internal fun ShelfCard(
     isPlaying: Boolean = false,
     /** Corner radius of the artwork box; iOS Home passes its own measured value, everything else keeps 12dp. */
     artworkCorner: Dp = 12.dp,
+    /** Title size override; null keeps the card's own. iOS passes 16 sp (measured from the reference shelf cards). */
+    titleFontSize: TextUnit? = null,
+    /** Subtitle size override; null keeps the card's own. iOS passes 14 sp (measured from the reference shelf cards). */
+    subtitleFontSize: TextUnit? = null,
+    /** Whether the artwork draws its 1 dp hairline. The reference draws no border on square artwork, so iOS passes false. */
+    showArtworkBorder: Boolean = true,
 ) {
     Column(
         modifier = modifier
@@ -1219,7 +1247,7 @@ internal fun ShelfCard(
                         .fillMaxWidth()
                         .aspectRatio(1f)
                         .clip(RoundedCornerShape(artworkCorner))
-                        .thumbnailBorder(RoundedCornerShape(artworkCorner))
+                        .then(if (showArtworkBorder) Modifier.thumbnailBorder(RoundedCornerShape(artworkCorner)) else Modifier)
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 ) {
                     AsyncImage(
@@ -1248,7 +1276,8 @@ internal fun ShelfCard(
             }
             Text(
                 text = item.title,
-                style = MaterialTheme.typography.titleMedium,
+                style = titleFontSize?.let { MaterialTheme.typography.titleMedium.copy(fontSize = it) }
+                    ?: MaterialTheme.typography.titleMedium,
                 color = if (isCurrent) PlayingAccent else MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -1258,7 +1287,8 @@ internal fun ShelfCard(
         val displaySubtitle = localizeCardSubtitle(item.subtitle)
         Text(
             text = displaySubtitle,
-            style = MaterialTheme.typography.bodyMedium,
+            style = subtitleFontSize?.let { MaterialTheme.typography.bodyMedium.copy(fontSize = it) }
+                ?: MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

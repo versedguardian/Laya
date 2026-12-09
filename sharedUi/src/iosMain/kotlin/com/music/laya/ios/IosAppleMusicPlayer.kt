@@ -36,7 +36,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -69,6 +69,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -175,7 +176,7 @@ fun IosAppleMusicPlayer(
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val menuHaze = remember { HazeState() }
-    val dark = isSystemInDarkTheme()
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val pinnedOriginals by IosOriginalVersion.pinned.collectAsState()
     val downloadedFile = IosDownloads.fileUrl(song.videoId)
     val canRevert = playingFromSource && song.videoId !in pinnedOriginals && downloadedFile == null
@@ -312,7 +313,7 @@ private fun PlayerMenuCard(
     val subtitleColor = titleColor.copy(alpha = 0.55f)
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(28.dp))
+            .clip(RoundedCornerShape(22.dp))
             .optimizedHazeEffect(
                 state = hazeState,
                 style = HazeStyle(
@@ -323,7 +324,7 @@ private fun PlayerMenuCard(
                     fallbackTint = HazeTint(cardFill),
                 ),
             )
-            .border(1.dp, cardBorder, RoundedCornerShape(28.dp))
+            .border(1.dp, cardBorder, RoundedCornerShape(22.dp))
             .padding(horizontal = 10.dp, vertical = 10.dp),
     ) {
         PlayerMenuRow(
@@ -402,11 +403,17 @@ private fun PlayerMenuRow(
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .clickable(enabled = enabled) { onClick() }
+            .background(
+                if (pressed) titleColor.copy(alpha = 0.08f) else Color.Transparent,
+                RoundedCornerShape(16.dp),
+            )
+            .clickable(interactionSource = interactionSource, indication = null, enabled = enabled) { onClick() }
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -414,13 +421,13 @@ private fun PlayerMenuRow(
             imageVector = icon,
             contentDescription = null,
             tint = titleColor.copy(alpha = if (enabled) 1f else 0.4f),
-            modifier = Modifier.size(26.dp),
+            modifier = Modifier.size(22.dp),
         )
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp),
+                style = MaterialTheme.typography.bodyLarge,
                 color = titleColor.copy(alpha = if (enabled) 1f else 0.4f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -428,7 +435,7 @@ private fun PlayerMenuRow(
             if (subtitle != null) {
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+                    style = MaterialTheme.typography.bodyMedium,
                     color = subtitleColor.copy(alpha = if (enabled) 1f else 0.4f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

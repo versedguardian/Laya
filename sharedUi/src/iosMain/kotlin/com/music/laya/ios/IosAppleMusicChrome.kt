@@ -125,11 +125,12 @@ private fun appleMusicBlue(): Color =
  * reads as a dark capsule, not as a lighter lift.
  *
  * The alphas are set by the contrast they give the blue label on the pill:
- * about 5.4:1 in the dark appearance (blue #0A84FF on the near-black the
- * 0.55 fill comes to over the dark bar) and about 4.6:1 in the light
- * appearance (blue #007AFF on the near-black the 0.92 fill comes to over
- * the light bar). Both clear the 4.5:1 minimum for small text; confirm the
- * realised values on a device, since the glass underneath is translucent.
+ * about 4.9:1 in the dark appearance (blue #0A84FF on the near-black the
+ * 0.70 fill comes to over the brightest bar backdrop) and about 4.8:1 in
+ * the light appearance (blue #007AFF on the near-black the 0.92 fill comes
+ * to over the brightest bar backdrop). Both clear the 4.5:1 minimum for
+ * small text; confirm the realised values on a device, since the glass
+ * underneath is translucent.
  */
 @Composable
 private fun selectedTabPillColor(): Color =
@@ -140,7 +141,7 @@ private fun selectedTabPillColor(): Color =
     }
 
 private const val SELECTED_PILL_ALPHA_LIGHT = 0.92f
-private const val SELECTED_PILL_ALPHA_DARK = 0.55f
+private const val SELECTED_PILL_ALPHA_DARK = 0.70f
 
 /** Gap between the mini player pill and the tab bar pill. */
 private val CHROME_PILL_GAP = 8.dp
@@ -215,25 +216,48 @@ private val CHROME_NEXT_GLYPH_SIZE = 28.dp
 private val CHROME_GLASS_BLUR = 28.dp
 
 /**
- * The glass fill: a near-colourless white tint, so the material takes its
- * colour from the content behind it. Dark keeps the established bar tint;
- * light is a translucent white, as the player menu card's.
+ * The glass fill: the regular Liquid Glass variant's translucent fill, in
+ * the 60–80% range the Liquid Glass guide gives for regular glass — a dark
+ * fill in the dark appearance, a light fill in the light appearance, so the
+ * material takes its colour from the content behind it while keeping the
+ * controls on top legible. The previous dark fill was a white tint at 9%
+ * alpha: over the brightest content behind the pill it left the pill
+ * effectively transparent, and the content text underneath read straight
+ * through the tab labels. The new fills are chosen so that, with no blur
+ * at all, a label on the pill still clears 4.5:1 against the brightest
+ * possible content behind it: dark 0.68 black gives 7.9:1 for a white
+ * label over pure white, light 0.70 white gives 10.0:1 for a black label
+ * over pure black.
  */
-private const val CHROME_GLASS_FILL_DARK = 0.09f
-private const val CHROME_GLASS_FILL_LIGHT = 0.55f
+private const val CHROME_GLASS_FILL_DARK = 0.68f
+private const val CHROME_GLASS_FILL_LIGHT = 0.70f
 
-/** The hairline rim around the pills, as the player menu card's border. */
-private const val CHROME_GLASS_BORDER_DARK = 0.12f
-private const val CHROME_GLASS_BORDER_LIGHT = 0.08f
+/**
+ * The fallback fill: what the pill is when there is no live blur to lean
+ * on — the reduce-dynamic-blur setting is on, or the haze source is not
+ * registered for any other reason. Deliberately more opaque than the
+ * blur-path fill (the blur is what smears content text; without it only
+ * opacity can), and the value the solid branch of [chromeGlass] paints:
+ * dark 0.82 black gives 13.6:1 for a white label over pure white, light
+ * 0.85 white gives 14.8:1 for a black label over pure black.
+ */
+private const val CHROME_GLASS_FALLBACK_DARK = 0.82f
+private const val CHROME_GLASS_FALLBACK_LIGHT = 0.85f
+
+/** The hairline rim around the pills, as the player menu card's border, strengthened so the pill's edge still reads where the darker fill meets dark content. */
+private const val CHROME_GLASS_BORDER_DARK = 0.16f
+private const val CHROME_GLASS_BORDER_LIGHT = 0.10f
 
 /**
  * The glass the chrome pills are made of: the regular Liquid Glass variant
  * — a live blur over the pages, with a translucent fill so the content
- * behind stays visible and the controls on top stay legible. The fill is
- * also the fallback tint, so when the haze source is not registered (the
- * reduce-dynamic-blur setting is on) the pill renders as a translucent
- * frosted tint rather than an opaque surface: the blur is reduced, the
- * transparency is not removed.
+ * behind stays visible as blurred shape and colour while the controls on
+ * top stay legible. The fill is the blur-path fill from the constants
+ * above (a dark fill in the dark appearance, a light fill in the light
+ * one); the fallback tint is the separate, more opaque fallback fill, so
+ * when the haze source is not registered the pill renders as a near-opaque
+ * tint rather than as clear glass: the blur is reduced, the legibility is
+ * not.
  */
 @Composable
 private fun chromeHazeStyle(): HazeStyle {
@@ -241,14 +265,19 @@ private fun chromeHazeStyle(): HazeStyle {
     val fill = if (light) {
         Color.White.copy(alpha = CHROME_GLASS_FILL_LIGHT)
     } else {
-        Color.White.copy(alpha = CHROME_GLASS_FILL_DARK)
+        Color.Black.copy(alpha = CHROME_GLASS_FILL_DARK)
+    }
+    val fallback = if (light) {
+        Color.White.copy(alpha = CHROME_GLASS_FALLBACK_LIGHT)
+    } else {
+        Color.Black.copy(alpha = CHROME_GLASS_FALLBACK_DARK)
     }
     return HazeStyle(
         backgroundColor = fill,
         tints = emptyList(),
         blurRadius = CHROME_GLASS_BLUR,
         noiseFactor = 0f,
-        fallbackTint = HazeTint(fill),
+        fallbackTint = HazeTint(fallback),
     )
 }
 
@@ -262,18 +291,43 @@ private fun chromeGlassBorder(): Color =
     }
 
 /**
- * The chrome pills' glass, as one modifier: clip to the pill, the haze
- * effect over the call site's source, then the rim. The clip comes first,
- * as the player menu card does it, so the blur is cut to the pill.
+ * The chrome pills' glass, as one modifier: clip to the pill, then the
+ * material, then the rim. The clip comes first, as the player menu card
+ * does it, so the blur is cut to the pill.
+ *
+ * Two materials, one shape. With the live blur on, the pill is the haze
+ * effect over the call site's source, with the blur-path fill over the
+ * blurred pages. With the reduce-dynamic-blur setting on, the pill is a
+ * solid fill at the fallback opacity instead — the setting removes the
+ * blur, never the legibility, and the solid branch does not depend on the
+ * haze fallback tint rendering when no source is registered. Either way
+ * no pill is ever transparent: the fill alone, with no blur at all, keeps
+ * every label on the pill above 4.5:1 against the brightest content
+ * behind it.
  */
+@Composable
 private fun Modifier.chromeGlass(
     hazeState: HazeState,
     style: HazeStyle,
     border: Color,
     shape: RoundedCornerShape,
-): Modifier = clip(shape)
-    .optimizedHazeEffect(hazeState, style)
-    .border(1.dp, border, shape)
+    reduceDynamicBlur: Boolean,
+): Modifier {
+    val fallbackFill = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
+        Color.White.copy(alpha = CHROME_GLASS_FALLBACK_LIGHT)
+    } else {
+        Color.Black.copy(alpha = CHROME_GLASS_FALLBACK_DARK)
+    }
+    return clip(shape)
+        .then(
+            if (reduceDynamicBlur) {
+                Modifier.background(fallbackFill, shape)
+            } else {
+                Modifier.optimizedHazeEffect(hazeState, style)
+            },
+        )
+        .border(1.dp, border, shape)
+}
 
 /**
  * The mini player title: Footnote-sized semibold, as the reference pill
@@ -327,6 +381,7 @@ fun AppleMusicChrome(
     val selectedColor = appleMusicBlue()
     val glassStyle = chromeHazeStyle()
     val glassBorder = chromeGlassBorder()
+    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val haptics = rememberHaptics()
 
     // Minimised only while a track is loaded: with nothing playing there is
@@ -350,7 +405,7 @@ fun AppleMusicChrome(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .chromeGlass(hazeState, glassStyle, glassBorder, pillShape),
+                    .chromeGlass(hazeState, glassStyle, glassBorder, pillShape, reduceDynamicBlur),
             ) {
                 SelectedTabCapsule(
                     tab = tabs[selectedIndex],
@@ -395,14 +450,14 @@ fun AppleMusicChrome(
                     onBlockedControl = onBlockedControl,
                     dock = dock,
                     pull = pull,
-                    modifier = Modifier.fillMaxWidth().chromeGlass(hazeState, glassStyle, glassBorder, pillShape),
+                    modifier = Modifier.fillMaxWidth().chromeGlass(hazeState, glassStyle, glassBorder, pillShape, reduceDynamicBlur),
                 )
                 Spacer(Modifier.height(CHROME_PILL_GAP))
             }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .chromeGlass(hazeState, glassStyle, glassBorder, pillShape)
+                    .chromeGlass(hazeState, glassStyle, glassBorder, pillShape, reduceDynamicBlur)
                     .padding(horizontal = CHROME_TAB_ROW_SIDE, vertical = CHROME_TAB_ROW_VERTICAL),
             ) {
                 tabs.forEachIndexed { index, tab ->
@@ -485,6 +540,11 @@ private fun TabCellContent(tab: BottomTab, tint: Color) {
             fontSize = CHROME_TAB_LABEL_SIZE,
             lineHeight = CHROME_TAB_LABEL_LINE_HEIGHT,
             fontWeight = FontWeight.SemiBold,
+            // +0.12 pt at 10 pt, Apple's tracking for this size
+            // (typography.md › Tracking values). The slot leaves the
+            // spacing unspecified, so without this the label renders
+            // with no tracking at all.
+            letterSpacing = 0.12.sp,
         ),
         color = tint,
         maxLines = 1,

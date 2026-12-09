@@ -254,6 +254,15 @@ internal fun IosAppleMusicHome(
                                 dials.onSelectChip(if (it == 0) null else dials.chips[it - 1])
                             },
                             modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp),
+                            // Stadium pills, as the reference chips are — the
+                            // shared 12 dp corner reads as a rounded rectangle
+                            // on a ~34 pt pill. Solid white when selected
+                            // (measured 227,226,227 at 0.86 alpha; the
+                            // reference is solid), mid-grey when not (white
+                            // at 0.17 over black is the reference grey).
+                            chipShape = RoundedCornerShape(percent = 50),
+                            selectedFillAlpha = 1f,
+                            unselectedFillAlpha = 0.17f,
                         )
                     }
                 }
@@ -324,9 +333,16 @@ internal fun IosAppleMusicHome(
 private fun AppleMusicHomeHeader(collapse: Float, refreshing: Boolean) {
     val large = MaterialTheme.typography.displayLarge
     val small = MaterialTheme.typography.titleLarge.copy(fontSize = 17.sp)
+    // Opaque, like the platform's large-title header: the header is
+    // pinned above the feed while the colour wash behind the pages
+    // drifts, and with no background of its own the wash showed
+    // through behind the title as a muddy bleed. The system background
+    // is solid in either appearance, so the title always reads over
+    // black in dark mode and white in light mode.
     Box(
         Modifier
             .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
             .height(lerp(HEADER_REST_HEIGHT, HEADER_COLLAPSED_HEIGHT, collapse))
             .padding(start = HOME_GUTTER, end = AVATAR_CLEARANCE),
         contentAlignment = Alignment.CenterStart,
@@ -477,7 +493,11 @@ private fun AppleMusicSectionHeader(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.headlineMedium,
+                    // Title 3, 20 pt bold — measured from the reference
+                    // "Top Picks for You" / "Recently Played" headers. The
+                    // shared headlineMedium slot (22 pt) is a Title 2 and
+                    // belongs to larger headings, not section headers.
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
@@ -587,6 +607,9 @@ private fun CardSection(
                         onLongPress = onItemLongPress?.let { { it(item) } },
                         modifier = Modifier.width(shelfCardWidth),
                         artworkCorner = SHELF_CARD_CORNER_IOS,
+                        titleFontSize = 16.sp,
+                        subtitleFontSize = 14.sp,
+                        showArtworkBorder = false,
                         isCurrent = isCurrentItem(item),
                         isPlaying = isCurrentItem(item) && isPlaying,
                     )
@@ -652,6 +675,10 @@ private fun AppleMusicHeroCard(
                 Text(
                     text = item.title,
                     style = MaterialTheme.typography.titleLarge,
+                    // The reference station names are bold white; the
+                    // theme's titleLarge is Semibold, so the weight is set
+                    // here rather than in the slot.
+                    fontWeight = FontWeight.Bold,
                     color = if (isCurrent) PlayingAccent else Color.White,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -661,7 +688,11 @@ private fun AppleMusicHeroCard(
                     Text(
                         text = displaySubtitle,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.72f),
+                        // 0.85 rather than 0.72: the reference description
+                        // reads near-white over the artwork, and the higher
+                        // alpha lifts the artist list from 5.3:1 to ~7.5:1
+                        // over the scrim band.
+                        color = Color.White.copy(alpha = 0.85f),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )

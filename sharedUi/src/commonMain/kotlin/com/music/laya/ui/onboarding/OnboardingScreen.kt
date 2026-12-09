@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
@@ -166,6 +167,7 @@ fun OnboardingScreen(
                     PAGE_NAME -> NamePage(
                         name = name,
                         onNameChange = { name = it.take(NAME_LIMIT) },
+                        onSkip = { if (signedIn || onSignIn == null) onFinish() else page = PAGE_CONNECT },
                         onNext = next@{
                             val chosen = name.trim()
                             if (chosen.isEmpty()) return@next
@@ -203,6 +205,7 @@ private fun OnboardingPage(content: @Composable ColumnScope.() -> Unit) {
 private fun ColumnScope.NamePage(
     name: String,
     onNameChange: (String) -> Unit,
+    onSkip: () -> Unit,
     onNext: () -> Unit,
 ) {
     // With the keyboard up there is room for the title or the logo, not both;
@@ -231,7 +234,7 @@ private fun ColumnScope.NamePage(
         text = stringResource(Res.string.onboarding_name_prompt),
         style = MaterialTheme.typography.titleMedium,
         fontSize = 17.sp,
-        color = Color.White.copy(alpha = 0.78f),
+        color = Color.White.copy(alpha = 0.85f),
         modifier = Modifier.padding(start = 4.dp),
     )
     Spacer(Modifier.height(12.dp))
@@ -240,7 +243,7 @@ private fun ColumnScope.NamePage(
     Text(
         text = stringResource(Res.string.onboarding_name_footer),
         style = MaterialTheme.typography.bodyMedium,
-        color = Color.White.copy(alpha = 0.55f),
+        color = Color.White.copy(alpha = 0.65f),
         modifier = Modifier.padding(horizontal = 4.dp),
     )
     Spacer(Modifier.height(28.dp))
@@ -249,6 +252,12 @@ private fun ColumnScope.NamePage(
         onClick = onNext,
         enabled = name.isNotBlank(),
         primary = true,
+    )
+    Spacer(Modifier.height(12.dp))
+    PillButton(
+        label = stringResource(Res.string.onboarding_skip),
+        onClick = onSkip,
+        primary = false,
     )
     Spacer(Modifier.height(16.dp))
 }
@@ -269,7 +278,7 @@ private fun ColumnScope.ConnectPage(
         style = MaterialTheme.typography.bodyLarge,
         fontSize = 17.sp,
         lineHeight = 23.sp,
-        color = Color.White.copy(alpha = 0.72f),
+        color = Color.White.copy(alpha = 0.85f),
     )
 
     Spacer(Modifier.weight(1f))
@@ -324,7 +333,7 @@ private fun NameField(value: String, onValueChange: (String) -> Unit, onDone: ()
     Box(
         Modifier
             .fillMaxWidth()
-            .height(64.dp)
+            .heightIn(min = 64.dp)
             .clip(CircleShape)
             .background(Color.White.copy(alpha = 0.14f))
             .padding(horizontal = 24.dp),
@@ -334,7 +343,7 @@ private fun NameField(value: String, onValueChange: (String) -> Unit, onDone: ()
             Text(
                 text = stringResource(Res.string.onboarding_name_hint),
                 style = style,
-                color = Color.White.copy(alpha = 0.38f),
+                color = Color.White.copy(alpha = 0.50f),
                 maxLines = 1,
             )
         }
@@ -375,7 +384,7 @@ private fun PillButton(
     Row(
         Modifier
             .fillMaxWidth()
-            .height(56.dp)
+            .heightIn(min = 56.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -412,7 +421,7 @@ private fun PillButton(
 private fun BackButton(onClick: () -> Unit) {
     Box(
         Modifier
-            .size(40.dp)
+            .size(44.dp)
             .clip(CircleShape)
             .background(Color.White.copy(alpha = 0.16f))
             .clickable(onClick = onClick),

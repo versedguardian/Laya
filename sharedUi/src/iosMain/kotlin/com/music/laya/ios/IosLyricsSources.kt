@@ -35,8 +35,12 @@ import com.music.laya.ui.screens.DestructiveRow
 import com.music.laya.ui.screens.RowDivider
 import com.music.laya.ui.screens.SettingsGroup
 import com.music.laya.ui.screens.SettingsRow
+import com.music.laya.ui.screens.settingsLinkColor
 import com.music.laya.ui.screens.settingsPageBackground
+import com.music.laya.ui.screens.settingsRowInset
 import com.music.laya.ui.screens.settingsSwitchColors
+@@ END
+
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -125,14 +129,18 @@ internal fun IosLyricsSourcesPage(
                                 Icon(
                                     imageVector = Icons.Rounded.Check,
                                     contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
+                                    tint = settingsLinkColor(),
                                     modifier = Modifier.size(19.dp),
                                 )
                             }
+@@ END
+
                         }
                     },
                 )
-                if (source != savedOrder.last()) RowDivider()
+                if (source != savedOrder.last()) RowDivider(start = settingsRowInset())
+@@ END
+
             }
         }
         SettingsGroup {
@@ -148,11 +156,12 @@ internal fun IosLyricsSourcesPage(
                 },
                 onClick = { AppSettings.setPrioritizeSyllableSync(!prioritizeSyllableSync) },
             )
-            RowDivider()
+            RowDivider(start = settingsRowInset())
             DestructiveRow(
                 label = stringResource(Res.string.reset_to_default),
                 onClick = AppSettings::resetLyricsSourceSettings,
             )
+@@ END
         }
         Spacer(Modifier.height(32.dp))
     }

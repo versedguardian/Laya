@@ -1012,4 +1012,6 @@
     <string name="delete">Delete</string>
     <string name="cast_stop_casting">Stop casting</string>
     <string name="ok">OK</string>
+    <string name="lossless_finishing">Finishing…</string>
+    <string name="onboarding_skip">Skip</string>
 </resources>

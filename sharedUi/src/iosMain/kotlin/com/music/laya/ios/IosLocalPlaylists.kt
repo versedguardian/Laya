@@ -1,8 +1,15 @@
 package com.music.laya.ios
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -22,7 +29,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -32,6 +38,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.unit.dp
 import com.music.laya.data.model.Song
 import com.music.laya.data.playlists.LocalPlaylist
@@ -41,6 +49,67 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
+
+/**
+ * A text field as the native sheets draw it: a rounded filled box, no
+ * Material underline or filled-container chrome. The Material [TextField]
+ * is a filled box with an indicator line; iOS fields are plain rounded
+ * rectangles in the grouped fill.
+ */
+@Composable
+private fun IosSheetTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String?,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    Box(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = 44.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = true,
+            enabled = enabled,
+            textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            decorationBox = { inner ->
+                if (value.isEmpty() && placeholder != null) {
+                    Text(placeholder, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                inner()
+            },
+        )
+    }
+}
+
+/** A picker row: 44 dp minimum, pressed fill, no Material ripple. */
+@Composable
+private fun IosPickerRow(onClick: () -> Unit, content: @Composable RowScope.() -> Unit) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 44.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(
+                if (pressed) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f) else Color.Transparent,
+                RoundedCornerShape(8.dp),
+            )
+            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        content = content,
+    )
+}
 
 /**
  * Where a track goes on this device: the local playlists, or a new one.
@@ -81,10 +150,7 @@ internal fun IosLocalPlaylistPicker(song: Song, onDismiss: () -> Unit, notify: (
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp)) {
             SheetTitle(stringResource(Res.string.add_to_playlist))
             Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.fillMaxWidth().clickable { creating = true }.padding(vertical = 10.dp),
-                ) {
+                IosPickerRow(onClick = { creating = true }) {
                     Icon(Icons.Rounded.Add, null)
                     Spacer(Modifier.width(12.dp))
                     Text(stringResource(Res.string.new_playlist), style = MaterialTheme.typography.bodyLarge)
@@ -98,19 +164,16 @@ internal fun IosLocalPlaylistPicker(song: Song, onDismiss: () -> Unit, notify: (
                     )
                 }
                 playlists.forEach { playlist ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth().clickable {
-                            val added = LocalPlaylists.addSong(playlist.id, song)
-                            onDismiss()
-                            scope.launch {
-                                notify(
-                                    if (added) getString(Res.string.added_to_local_playlist, playlist.title)
-                                    else getString(Res.string.already_in_playlist, playlist.title),
-                                )
-                            }
-                        }.padding(vertical = 10.dp),
-                    ) {
+                    IosPickerRow(onClick = {
+                        val added = LocalPlaylists.addSong(playlist.id, song)
+                        onDismiss()
+                        scope.launch {
+                            notify(
+                                if (added) getString(Res.string.added_to_local_playlist, playlist.title)
+                                else getString(Res.string.already_in_playlist, playlist.title),
+                            )
+                        }
+                    }) {
                         Column(Modifier.weight(1f)) {
                             Text(playlist.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
                             Text(
@@ -123,7 +186,7 @@ internal fun IosLocalPlaylistPicker(song: Song, onDismiss: () -> Unit, notify: (
                     }
                 }
             }
-            TextButton(onDismiss, Modifier.fillMaxWidth()) { Text(stringResource(Res.string.cancel)) }
+            TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)) { Text(stringResource(Res.string.cancel), style = MaterialTheme.typography.bodyLarge) }
             Spacer(Modifier.height(4.dp))
         }
     }
@@ -139,19 +202,19 @@ internal fun IosCreateLocalPlaylistDialog(onDismiss: () -> Unit, onCreate: (Stri
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp)) {
             SheetTitle(stringResource(Res.string.new_playlist))
-            TextField(
+            IosSheetTextField(
                 value = name,
                 onValueChange = { name = it },
-                singleLine = true,
-                placeholder = { Text(stringResource(Res.string.playlist_name)) },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                placeholder = stringResource(Res.string.playlist_name),
+                modifier = Modifier.padding(horizontal = 16.dp),
             )
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.End) {
-                TextButton(onDismiss) { Text(stringResource(Res.string.cancel)) }
+                TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 44.dp)) { Text(stringResource(Res.string.cancel), style = MaterialTheme.typography.bodyLarge) }
                 TextButton(
                     enabled = name.isNotBlank(),
                     onClick = { onCreate(name.trim()) },
-                ) { Text(stringResource(Res.string.create_playlist)) }
+                    modifier = Modifier.heightIn(min = 44.dp),
+                ) { Text(stringResource(Res.string.create_playlist), style = MaterialTheme.typography.bodyLarge) }
             }
             Spacer(Modifier.height(4.dp))
         }
@@ -177,24 +240,25 @@ internal fun IosLocalPlaylistMenu(
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp)) {
             SheetTitle(stringResource(Res.string.rename_playlist))
-            TextField(
+            IosSheetTextField(
                 value = name,
                 onValueChange = { name = it },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                placeholder = null,
+                modifier = Modifier.padding(horizontal = 16.dp),
             )
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.End) {
-                TextButton(onDismiss) { Text(stringResource(Res.string.cancel)) }
+                TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = 44.dp)) { Text(stringResource(Res.string.cancel), style = MaterialTheme.typography.bodyLarge) }
                 TextButton(
                     enabled = name.isNotBlank() && name != playlist.title,
                     onClick = { onRename(name.trim()) },
-                ) { Text(stringResource(Res.string.save_name)) }
+                    modifier = Modifier.heightIn(min = 44.dp),
+                ) { Text(stringResource(Res.string.save_name), style = MaterialTheme.typography.bodyLarge) }
             }
             TextButton(
                 onClick = onDelete,
                 colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                modifier = Modifier.fillMaxWidth(),
-            ) { Text(stringResource(Res.string.delete_playlist)) }
+                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+            ) { Text(stringResource(Res.string.delete_playlist), style = MaterialTheme.typography.bodyLarge) }
             Spacer(Modifier.height(4.dp))
         }
     }

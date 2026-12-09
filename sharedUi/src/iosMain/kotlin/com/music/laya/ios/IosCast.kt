@@ -190,7 +190,7 @@ internal fun IosCastDialog(hazeState: HazeState, onDismiss: () -> Unit) {
                     Modifier.fillMaxWidth().padding(vertical = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(stringResource(Res.string.cast_searching), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.W600)
+                    Text(stringResource(Res.string.cast_searching), color = Color.White, style = MaterialTheme.typography.titleSmall)
                     Text(
                         stringResource(Res.string.cast_searching_hint),
                         color = Color.White.copy(alpha = 0.55f),

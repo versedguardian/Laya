@@ -1,29 +1,38 @@
 package com.music.laya.ios
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.music.laya.data.NerdStats
 import com.music.laya.data.SongInfo
@@ -64,11 +73,31 @@ internal suspend fun copyTrackLog(song: Song): Int {
 }
 
 @Composable
-private fun PickRow(label: String, onClick: () -> Unit) = ListItem(
-    headlineContent = { Text(label) },
-    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    modifier = Modifier.clickable(onClick = onClick),
-)
+private fun PickRow(label: String, selected: Boolean = false, onClick: () -> Unit) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 44.dp)
+            .background(
+                if (pressed) MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f) else Color.Transparent,
+                RoundedCornerShape(8.dp),
+            )
+            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        if (selected) {
+            Icon(
+                Icons.Rounded.Check,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+            )
+        }
+    }
+}
 
 /** A sheet's title, as the native sheets draw it. Shared with the local-playlist sheets, so the menu's sheets and the playlist sheets carry the same title. */
 @Composable
@@ -90,9 +119,9 @@ internal fun IosSleepTimerDialog(player: IosPlayer, onDismiss: () -> Unit) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp)) {
             SheetTitle(stringResource(Res.string.sleep_timer))
             listOf(15, 30, 45, 60).forEach { m ->
-                PickRow(pluralStringResource(Res.plurals.minute_count, m, m) + if (player.sleepMinutes == m) "  ✓" else "") { player.startSleep(m); onDismiss() }
+                PickRow(pluralStringResource(Res.plurals.minute_count, m, m), selected = player.sleepMinutes == m) { player.startSleep(m); onDismiss() }
             }
-            PickRow(stringResource(Res.string.after_this_song) + if (player.sleepAfterTrack) "  ✓" else "") { player.startSleepAfterTrack(); onDismiss() }
+            PickRow(stringResource(Res.string.after_this_song), selected = player.sleepAfterTrack) { player.startSleepAfterTrack(); onDismiss() }
             if (player.sleepMinutes != null || player.sleepAfterTrack) PickRow(stringResource(Res.string.turn_off_timer)) { player.cancelSleep(); onDismiss() }
             Spacer(Modifier.height(12.dp))
         }
@@ -117,12 +146,19 @@ internal fun IosSongInfoDialog(song: Song, onDismiss: () -> Unit) {
                 stringResource(Res.string.song_info_views) to info?.views?.let(::compactCount),
                 stringResource(Res.string.song_info_likes) to info?.likes,
                 stringResource(Res.string.song_info_comments) to info?.comments,
-            ).forEach { (k, v) ->
-                ListItem(
-                    headlineContent = { Text(k) },
-                    trailingContent = { Text(v ?: "—") },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                )
+            ).forEachIndexed { index, (k, v) ->
+                if (index > 0) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(k, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                    Text(v ?: "—", style = MaterialTheme.typography.bodyLarge)
+                }
             }
             Spacer(Modifier.height(12.dp))
         }
@@ -159,7 +195,7 @@ internal fun IosPlaylistPicker(songs: List<Song>, onDismiss: () -> Unit, notify:
                     }
                 }
             }
-            TextButton(onDismiss, Modifier.fillMaxWidth()) { Text(stringResource(Res.string.cancel)) }
+            TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)) { Text(stringResource(Res.string.cancel), style = MaterialTheme.typography.bodyLarge) }
             Spacer(Modifier.height(4.dp))
         }
     }

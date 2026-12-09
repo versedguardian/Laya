@@ -103,7 +103,7 @@ private fun SkeletonLine(fraction: Float, height: Dp, modifier: Modifier = Modif
  */
 @Composable
 private fun SectionHeaderSkeleton(index: Int = 0) {
-    Column(Modifier.padding(horizontal = PAGE_GUTTER, vertical = 10.dp)) {
+    Column(Modifier.padding(horizontal = LocalIosContentMetrics.current.contentGutter, vertical = 10.dp)) {
         SkeletonLine(fraction = TitleWidths[index % TitleWidths.size] * 0.7f, height = 18.dp)
     }
 }
@@ -114,13 +114,17 @@ private fun SectionHeaderSkeleton(index: Int = 0) {
  */
 @Composable
 fun SongRowSkeleton(index: Int = 0, circular: Boolean = false, modifier: Modifier = Modifier) {
+    // The real row's metrics (patch 53): 48 dp artwork at the iOS 20 pt
+    // gutter with 4 dp vertical padding, so the placeholder row is the
+    // same 56 pt tall as the row that replaces it.
+    val metrics = LocalIosContentMetrics.current
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
+            .padding(horizontal = metrics.contentGutter, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ShimmerBox(Modifier.size(52.dp), if (circular) CircleShape else RoundedCornerShape(8.dp))
+        ShimmerBox(Modifier.size(metrics.songArtworkSize), if (circular) CircleShape else RoundedCornerShape(8.dp))
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             SkeletonLine(fraction = TitleWidths[index % TitleWidths.size], height = 14.dp)
@@ -153,19 +157,23 @@ fun LazyListScope.songListSkeleton(
  */
 @Composable
 private fun HeroShelfSkeleton() {
+    // The real hero's metrics (patch 53): 0.63 / 280 dp / 0.75 with a
+    // 15 dp corner on iOS, so the placeholder card is the same size as
+    // the card that replaces it.
+    val metrics = LocalIosContentMetrics.current
     Column(Modifier.padding(bottom = 26.dp)) {
         SectionHeaderSkeleton()
         BoxWithConstraints {
-            val cardWidth = heroCardWidth(maxWidth)
+            val cardWidth = minOf(maxWidth * metrics.heroCardFraction, metrics.heroCardMaxWidth)
             LazyRow(
-                contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                contentPadding = PaddingValues(horizontal = metrics.contentGutter),
+                horizontalArrangement = Arrangement.spacedBy(metrics.cardRowSpacing),
                 userScrollEnabled = false,
             ) {
                 items(2) {
                     ShimmerBox(
-                        modifier = Modifier.width(cardWidth).aspectRatio(HERO_CARD_RATIO),
-                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier.width(cardWidth).aspectRatio(metrics.heroCardRatio),
+                        shape = RoundedCornerShape(metrics.heroCardCorner),
                     )
                 }
             }
@@ -176,13 +184,14 @@ private fun HeroShelfSkeleton() {
 /** Reserved at the top of Play while Recents loads, matching its saved layout. */
 fun LazyListScope.recentlyPlayedSkeleton(listLayout: Boolean) {
     item(key = "skeleton:recently-played") {
+        val metrics = LocalIosContentMetrics.current
         Column(Modifier.padding(bottom = 26.dp)) {
             RecentsHeaderSkeleton()
             if (listLayout) {
                 BoxWithConstraints {
                     val columnWidth = trackColumnWidth(maxWidth)
                     LazyRow(
-                        contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+                        contentPadding = PaddingValues(horizontal = metrics.contentGutter),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         userScrollEnabled = false,
                     ) {
@@ -195,16 +204,16 @@ fun LazyListScope.recentlyPlayedSkeleton(listLayout: Boolean) {
                 }
             } else {
                 BoxWithConstraints {
-                    val cardWidth = heroCardWidth(maxWidth)
+                    val cardWidth = minOf(maxWidth * metrics.heroCardFraction, metrics.heroCardMaxWidth)
                     LazyRow(
-                        contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        contentPadding = PaddingValues(horizontal = metrics.contentGutter),
+                        horizontalArrangement = Arrangement.spacedBy(metrics.cardRowSpacing),
                         userScrollEnabled = false,
                     ) {
                         items(2) {
                             ShimmerBox(
-                                modifier = Modifier.width(cardWidth).aspectRatio(HERO_CARD_RATIO),
-                                shape = RoundedCornerShape(18.dp),
+                                modifier = Modifier.width(cardWidth).aspectRatio(metrics.heroCardRatio),
+                                shape = RoundedCornerShape(metrics.heroCardCorner),
                             )
                         }
                     }
@@ -220,7 +229,7 @@ private fun RecentsHeaderSkeleton() {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = PAGE_GUTTER, vertical = 10.dp),
+            .padding(horizontal = LocalIosContentMetrics.current.contentGutter, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.weight(1f)) {
@@ -233,21 +242,28 @@ private fun RecentsHeaderSkeleton() {
 
 /** The compact carousel of square cards used by every shelf below the first. */
 @Composable
-fun ShelfSkeleton(index: Int = 0, cardWidth: Dp = SHELF_CARD_WIDTH, cardCorner: Dp = 12.dp) {
+fun ShelfSkeleton(index: Int = 0, cardWidth: Dp? = null, cardCorner: Dp? = null) {
+    // The real shelf card's metrics (patch 53): 180 dp wide with a 7 dp
+    // corner at the iOS 20 pt gutter, so the placeholder cards land where
+    // the real ones do. Null keeps the local's value; an explicit value
+    // (the detail page's 10 dp corner) still wins.
+    val metrics = LocalIosContentMetrics.current
+    val width = cardWidth ?: metrics.shelfCardWidth
+    val corner = cardCorner ?: metrics.shelfCardCorner
     Column(Modifier.padding(bottom = 26.dp)) {
         SectionHeaderSkeleton(index = index)
         LazyRow(
-            contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(horizontal = metrics.contentGutter),
+            horizontalArrangement = Arrangement.spacedBy(metrics.cardRowSpacing),
             userScrollEnabled = false,
         ) {
             items(3) { card ->
-                Column(Modifier.width(cardWidth)) {
+                Column(Modifier.width(width)) {
                     ShimmerBox(
-                        modifier = Modifier.width(cardWidth).aspectRatio(1f),
-                        shape = RoundedCornerShape(cardCorner),
+                        modifier = Modifier.width(width).aspectRatio(1f),
+                        shape = RoundedCornerShape(corner),
                     )
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(10.dp))
                     SkeletonLine(fraction = TitleWidths[card % TitleWidths.size], height = 13.dp)
                     Spacer(Modifier.height(6.dp))
                     SkeletonLine(fraction = SubtitleWidths[card % SubtitleWidths.size], height = 11.dp)
@@ -307,7 +323,34 @@ fun LazyListScope.librarySkeleton() {
 
 /** The Play / Shuffle pair, which only appears once there is something to play. */
 @Composable
-private fun DetailActionsSkeleton(isArtist: Boolean) {
+private fun DetailActionsSkeleton(isArtist: Boolean, iosActions: Boolean = false) {
+    if (iosActions) {
+        // The iOS action rows (see IosAppleMusicDetail): an artist is three
+        // circles (52 / 70 / 52) on a 24 dp pitch; a release is two
+        // weight(1f) pills 40 dp tall plus a 40 dp circle on a 14 dp pitch —
+        // both inset by the header gutter (28 dp).
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 28.dp),
+            horizontalArrangement = Arrangement.spacedBy(
+                if (isArtist) 24.dp else 14.dp,
+                Alignment.CenterHorizontally,
+            ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (isArtist) {
+                ShimmerBox(Modifier.size(52.dp), CircleShape)
+                ShimmerBox(Modifier.size(70.dp), CircleShape)
+                ShimmerBox(Modifier.size(52.dp), CircleShape)
+            } else {
+                ShimmerBox(Modifier.weight(1f).height(40.dp), RoundedCornerShape(20.dp))
+                ShimmerBox(Modifier.weight(1f).height(40.dp), RoundedCornerShape(20.dp))
+                ShimmerBox(Modifier.size(40.dp), CircleShape)
+            }
+        }
+        return
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -328,11 +371,11 @@ private fun DetailActionsSkeleton(isArtist: Boolean) {
  * An album, playlist or artist page below its header — the header itself is
  * drawn from what the row that was tapped already knew, so it never waits.
  */
-fun LazyListScope.detailSkeleton(isArtist: Boolean) {
+fun LazyListScope.detailSkeleton(isArtist: Boolean, iosActions: Boolean = false) {
     if (isArtist) {
         item(key = "skeleton:detail:actions") {
             Column(Modifier.graphicsLayer { alpha = 0.4f }) {
-                DetailActionsSkeleton(isArtist = true)
+                DetailActionsSkeleton(isArtist = true, iosActions = iosActions)
                 Spacer(Modifier.height(22.dp))
             }
         }
@@ -366,7 +409,7 @@ fun LazyListScope.detailSkeleton(isArtist: Boolean) {
     }
     item(key = "skeleton:detail:actions") {
         Column(Modifier.graphicsLayer { alpha = 0.4f }) {
-            DetailActionsSkeleton(isArtist = false)
+            DetailActionsSkeleton(isArtist = false, iosActions = iosActions)
             Spacer(Modifier.height(20.dp))
         }
     }

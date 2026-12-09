@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
+
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -15,11 +17,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.rememberModalBottomSheetState
+
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -47,13 +54,19 @@ import com.music.laya.ui.components.thumbnailBorder
 import com.music.laya.ui.screens.AccountCard
 import com.music.laya.ui.screens.DestructiveRow
 import com.music.laya.ui.screens.LocalIosSettingsStyle
+import com.music.laya.ui.screens.SettingsPages
 import com.music.laya.ui.screens.RowDivider
 import com.music.laya.ui.screens.SettingsGroup
 import com.music.laya.ui.screens.SettingsRow
 import com.music.laya.ui.screens.settingsBodyStyle
 import com.music.laya.ui.screens.settingsCardBackground
+import com.music.laya.ui.screens.settingsLinkColor
+import com.music.laya.ui.screens.settingsProfileDividerInset
+import com.music.laya.ui.screens.settingsRowInset
 import com.music.laya.ui.screens.settingsSecondaryStyle
 import com.music.laya.ui.screens.settingsSwitchColors
+@@ END
+
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -112,10 +125,12 @@ internal fun IosAccountSection(
                 if (spotifyConnected) {
                     RowDivider()
                     Toggle(stringResource(Res.string.spotify_canvas_auto_hide), stringResource(Res.string.spotify_canvas_auto_hide_subtitle), autoHide, AppSettings::setSpotifyCanvasAutoHide)
-                    RowDivider()
+                    RowDivider(start = settingsRowInset())
                     Toggle(stringResource(Res.string.prioritize_spotify_canvas), stringResource(Res.string.prioritize_spotify_canvas_subtitle), prioritize, AppSettings::setPrioritizeSpotifyCanvas)
-                    RowDivider()
+                    RowDivider(start = settingsRowInset())
                     DestructiveRow(label = stringResource(Res.string.spotify_disconnect), onClick = onSpotifyDisconnect)
+@@ END
+
                 }
             }
         }
@@ -162,17 +177,21 @@ private fun IosScrobblingGroup() {
             onClick = { showLbToken = true },
         )
         if (lbEnabled && lbToken.isNotBlank()) {
-            RowDivider()
+            RowDivider(start = settingsRowInset())
             Toggle(
+@@ END
+
                 stringResource(Res.string.scrobble_primary_artist_only),
                 stringResource(Res.string.scrobble_primary_artist_only_subtitle),
                 lbPrimaryOnly,
                 AppSettings::setListenBrainzPrimaryArtistOnly,
             )
         }
-        RowDivider()
+        RowDivider(start = settingsRowInset())
         SettingsRow(
             title = "Last.fm",
+@@ END
+
             subtitle = if (lastfmSessionKey.isNotBlank()) {
                 stringResource(Res.string.signed_in_as, lastfmUsername)
             } else {
@@ -201,23 +220,27 @@ private fun IosScrobblingGroup() {
             },
         )
         if (lastfmEnabled && lastfmSessionKey.isNotBlank()) {
-            RowDivider()
+            RowDivider(start = settingsRowInset())
             Toggle(
                 stringResource(Res.string.scrobble_tracks),
+@@ END
+
                 stringResource(Res.string.scrobble_tracks_subtitle),
                 lastfmScrobble,
                 AppSettings::setLastfmScrobbleEnabled,
             )
-            RowDivider()
+            RowDivider(start = settingsRowInset())
             Toggle(
                 stringResource(Res.string.scrobble_primary_artist_only),
                 stringResource(Res.string.scrobble_primary_artist_only_subtitle),
                 lastfmPrimaryOnly,
                 AppSettings::setLastfmPrimaryArtistOnly,
             )
-            RowDivider()
+            RowDivider(start = settingsRowInset())
             Toggle(
                 stringResource(Res.string.now_playing),
+@@ END
+
                 stringResource(Res.string.lastfm_now_playing_subtitle),
                 lastfmNowPlaying,
                 AppSettings::setLastfmNowPlaying,
@@ -246,9 +269,11 @@ private fun ListenBrainzTokenDialog(onDismiss: () -> Unit) {
             MaterialTheme.colorScheme.background
         },
     ) {
-        Column(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, bottom = 24.dp)) {
+        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
             Text(
                 text = stringResource(Res.string.listenbrainz_token),
+@@ END
+
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.padding(bottom = 8.dp),
@@ -270,15 +295,18 @@ private fun ListenBrainzTokenDialog(onDismiss: () -> Unit) {
             ) {
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = onDismiss) {
-                    Text(stringResource(Res.string.cancel), style = settingsBodyStyle())
+                    Text(stringResource(Res.string.cancel), style = settingsBodyStyle(), color = settingsLinkColor())
                 }
                 TextButton(onClick = ::save) {
                     Text(
                         stringResource(Res.string.save),
                         style = settingsBodyStyle(),
+                        color = settingsLinkColor(),
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
+@@ END
+
             }
         }
     }
@@ -335,9 +363,11 @@ private fun LastfmLoginDialog(onDismiss: () -> Unit) {
             MaterialTheme.colorScheme.background
         },
     ) {
-        Column(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, bottom = 24.dp)) {
+        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
             Text(
                 text = stringResource(Res.string.lastfm_login),
+@@ END
+
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.padding(bottom = 8.dp),
@@ -389,15 +419,17 @@ private fun LastfmLoginDialog(onDismiss: () -> Unit) {
             ) {
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = onDismiss, enabled = !loading) {
-                    Text(stringResource(Res.string.cancel), style = settingsBodyStyle())
+                    Text(stringResource(Res.string.cancel), style = settingsBodyStyle(), color = settingsLinkColor())
                 }
                 TextButton(onClick = ::signIn, enabled = canSignIn && !loading) {
                     Text(
                         stringResource(Res.string.sign_in),
                         style = settingsBodyStyle(),
+                        color = settingsLinkColor(),
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
+@@ END
             }
         }
     }
@@ -417,43 +449,61 @@ private fun IosAccountsGroup(onAddAccount: () -> Unit, onRemoveActive: () -> Uni
         topSpacing = 0.dp,
     ) {
         accounts.forEachIndexed { index, login ->
-            if (index > 0) RowDivider()
+            if (index > 0) RowDivider(start = settingsProfileDividerInset())
             login.profiles.forEachIndexed { profileIndex, profile ->
-                if (profileIndex > 0) RowDivider()
+                if (profileIndex > 0) RowDivider(start = settingsProfileDividerInset())
                 IosProfileRow(
                     profile = profile,
                     login = login,
                     active = login.id == activeAccountId && profile.id == login.activeProfile?.id,
+                    primary = index == 0 && profileIndex == 0,
                     onClick = { IosAuth.select(login.id, profile.id) },
                 )
             }
         }
-        RowDivider()
+        RowDivider(start = settingsProfileDividerInset())
         SettingsRow(icon = Icons.Rounded.Add, title = stringResource(Res.string.add_account), onClick = onAddAccount)
+@@ END
+
         RowDivider()
         DestructiveRow(label = stringResource(Res.string.sign_out), onClick = onRemoveActive)
     }
 }
 
 @Composable
-private fun IosProfileRow(profile: IosProfile, login: IosAccount, active: Boolean, onClick: () -> Unit) {
+private fun IosProfileRow(profile: IosProfile, login: IosAccount, active: Boolean, primary: Boolean, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(
-            horizontal = if (LocalIosSettingsStyle.current) 16.dp else 14.dp,
+            horizontal = if (LocalIosSettingsStyle.current) settingsRowInset() else 14.dp,
             vertical = if (LocalIosSettingsStyle.current) 11.dp else 10.dp,
         ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val avatar = Modifier.size(40.dp).clip(CircleShape).thumbnailBorder(CircleShape)
-        if (profile.avatar != null) {
-            AsyncImage(profile.avatar, null, avatar, contentScale = ContentScale.Crop)
-        } else {
-            Box(avatar.background(MaterialTheme.colorScheme.surfaceVariant), Alignment.Center) {
-                Icon(Icons.Rounded.Person, null, Modifier.size(22.dp), MaterialTheme.colorScheme.onSurfaceVariant)
+        // One leading slot for every profile, 60 pt on iOS: the first
+        // profile's avatar fills it, later ones sit in it at 40 pt, so
+        // every profile name — and every divider between them — starts at
+        // the same edge, as on the reference sheet.
+        val slot = if (LocalIosSettingsStyle.current) 60.dp else 40.dp
+        val avatarSize = if (LocalIosSettingsStyle.current && primary) 60.dp else 40.dp
+        val avatar = Modifier.size(avatarSize).clip(CircleShape).thumbnailBorder(CircleShape)
+        Box(Modifier.size(slot), contentAlignment = Alignment.CenterStart) {
+            if (profile.avatar != null) {
+                AsyncImage(profile.avatar, null, avatar, contentScale = ContentScale.Crop)
+            } else {
+                Box(avatar.background(MaterialTheme.colorScheme.surfaceVariant), Alignment.Center) {
+                    Icon(Icons.Rounded.Person, null, Modifier.size(if (LocalIosSettingsStyle.current && primary) 32.dp else 22.dp), MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-            Text(profile.name, style = settingsBodyStyle(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(
+                profile.name,
+                style = if (LocalIosSettingsStyle.current && primary) MaterialTheme.typography.titleLarge else settingsBodyStyle(),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+@@ END
+
             Text(
                 if (profile.brand) stringResource(Res.string.brand_account) else login.email.ifBlank { profile.handle },
                 style = settingsSecondaryStyle(),
@@ -462,6 +512,47 @@ private fun IosProfileRow(profile: IosProfile, login: IosAccount, active: Boolea
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        if (active) Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary)
+        if (active) Icon(Icons.Rounded.Check, null, tint = settingsLinkColor(), modifier = Modifier.size(22.dp))
+@@ END
+    }
+}
+/**
+ * The settings surface as a true modal sheet: a full-height sheet over the
+ * tabs, with a close control top-end and swipe to dismiss. The sheet is the
+ * only way the settings surface opens — it never draws as a page under the
+ * floating chrome. A category page open inside the sheet closes first, as
+ * the back control does; the next close dismisses the sheet.
+ *
+ * The sheet has a single full detent, so it carries no grabber: the close
+ * control and the swipe are its ways out. Its container is the system
+ * background, so the grouped cards inside read against it as they do in the
+ * reference sheet. The close control is the same circle the sign-in header
+ * uses, so every modal close in the app reads as one control.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun IosSettingsSheet(
+    onDismiss: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        dragHandle = null,
+        containerColor = MaterialTheme.colorScheme.background,
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            content()
+            IconButton(
+                onClick = {
+                    if (!SettingsPages.closePage()) onDismiss()
+                },
+                modifier = Modifier.align(Alignment.TopEnd)
+                    .padding(top = 8.dp, end = 16.dp)
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f), CircleShape),
+            ) {
+                Icon(Icons.Rounded.Close, stringResource(Res.string.close))
+            }
+        }
     }
 }

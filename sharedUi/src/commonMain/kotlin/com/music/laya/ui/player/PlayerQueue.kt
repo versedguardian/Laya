@@ -5,6 +5,7 @@ import com.music.laya.ui.components.trackArtSize
 import androidx.compose.ui.layout.ContentScale
 import com.music.laya.sharedui.resources.*
 import com.music.laya.ui.components.ExplicitSongTitle
+import com.music.laya.ui.components.LocalLiquidGlassEnabled
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
@@ -657,7 +658,7 @@ internal fun InlineQueue(
                                     QueueAddAllButton(controlsLocked) { addAll(tracks.user) }
                                     Spacer(Modifier.width(4.dp))
                                 }
-                                QueueClearButton(MaterialTheme.typography.labelLarge, controlsLocked, clear)
+                                QueueClearButton(if (LocalLiquidGlassEnabled.current) MaterialTheme.typography.titleSmall else MaterialTheme.typography.labelLarge, controlsLocked, clear)
                             }
                         }
                     }
@@ -913,7 +914,7 @@ private fun QueueAddAllButton(locked: Boolean, onClick: () -> Unit) {
         },
         state = rememberTooltipState(),
         focusable = false,
-        enableUserInput = !locked,
+        enableUserInput = if (LocalLiquidGlassEnabled.current) false else !locked,
     ) {
         IconButton(onClick = onClick, enabled = !locked) {
             Icon(

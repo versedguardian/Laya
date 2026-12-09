@@ -66,6 +66,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.music.laya.data.model.BrowseItem
 import com.music.laya.data.model.BrowseType
@@ -83,7 +84,6 @@ import com.music.laya.data.model.playingRowMatcher
 import com.music.laya.data.model.toSong
 import com.music.laya.ui.components.MessageState
 import com.music.laya.ui.components.PlayingAccent
-import com.music.laya.ui.components.ROW_DIVIDER_INSET
 import com.music.laya.ui.components.RowMoreButton
 import com.music.laya.ui.components.SearchField
 import com.music.laya.ui.components.SearchPlayingBars
@@ -101,6 +101,9 @@ import com.music.laya.ui.screens.RecognitionIcon
 
 /** The inset every Search content edge sits at on iOS, measured from the reference (20 pt). The shared `PAGE_GUTTER` stays 16 dp; this file's edges use the iOS-local value. */
 private val SEARCH_GUTTER = 20.dp
+
+/** Divider inset for the song rows: gutter + artwork + gap, so the rule starts under the text (20 + 48 + 14). The shared inset (84 dp) is built on the shared gutter and artwork and sits 2 dp right of the iOS text. */
+private val SEARCH_SONG_DIVIDER_INSET = SEARCH_GUTTER + 48.dp + 14.dp
 
 /**
  * The iOS Search tab: a large title, a pill search field, and a two-column
@@ -230,8 +233,11 @@ fun IosAppleMusicSearch(
     Column(modifier = modifier.fillMaxSize()) {
         // Title, field and filter tabs stay fixed at the top, outside the
         // scrolling list, so they're always reachable rather than scrolling
-        // away with the results or recent searches beneath them.
-        Column {
+        // away with the results or recent searches beneath them. Opaque,
+        // like the platform's large-title header: the colour wash behind
+        // the pages would otherwise show through behind the title, the
+        // field and the filter tabs as a muddy bleed.
+        Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
             Text(
                 text = stringResource(Res.string.search),
                 style = MaterialTheme.typography.displayLarge,
@@ -433,7 +439,7 @@ fun IosAppleMusicSearch(
                             }
                             if (index < section.rows.lastIndex) {
                                 HorizontalDivider(
-                                    modifier = Modifier.padding(start = ROW_DIVIDER_INSET),
+                                    modifier = Modifier.padding(start = SEARCH_SONG_DIVIDER_INSET),
                                     thickness = 0.5.dp,
                                     color = MaterialTheme.colorScheme.outline,
                                 )
@@ -691,7 +697,7 @@ private fun LazyListScope.librarySearchResults(
                 )
                 if (index < tracks.lastIndex) {
                     HorizontalDivider(
-                        modifier = Modifier.padding(start = ROW_DIVIDER_INSET),
+                        modifier = Modifier.padding(start = SEARCH_SONG_DIVIDER_INSET),
                         thickness = 0.5.dp,
                         color = MaterialTheme.colorScheme.outline,
                     )
@@ -840,7 +846,9 @@ private fun SuggestionRow(
             // in the field, not a server-provided completion. Naming it makes
             // the otherwise duplicated wording read as intentional.
             text = if (isQueryAction) """${stringResource(Res.string.search)} "$term"""" else term,
-            style = MaterialTheme.typography.titleMedium,
+            // 17 pt regular, as the reference suggestion text is; the
+            // theme's titleMedium is 17 sp Semibold.
+            style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onBackground,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -942,15 +950,15 @@ private fun TypeaheadSongRow(
             .fillMaxWidth()
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress)
-            .padding(horizontal = SEARCH_GUTTER, vertical = 6.dp),
+            .padding(horizontal = SEARCH_GUTTER, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(52.dp)) {
+        Box(Modifier.size(48.dp)) {
             AsyncImage(
                 model = song.artworkAt(ROW_ART_PX),
                 contentDescription = null,
                 modifier = Modifier
-                    .size(52.dp)
+                    .size(48.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .thumbnailBorder(RoundedCornerShape(8.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
@@ -961,7 +969,7 @@ private fun TypeaheadSongRow(
         Column(Modifier.weight(1f)) {
             Text(
                 text = song.title,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp),
                 color = if (isCurrent) PlayingAccent else MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -969,7 +977,7 @@ private fun TypeaheadSongRow(
             Spacer(Modifier.height(2.dp))
             Text(
                 text = listOfNotNull(song.artist).joinToString(" · "),
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -1071,7 +1079,7 @@ private fun LazyListScope.recentAddonSearches(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { onClick(term) }
+                .clickable(onClick = { onClick(term) })
                 .padding(start = SEARCH_GUTTER, end = 8.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1084,7 +1092,7 @@ private fun LazyListScope.recentAddonSearches(
             Spacer(Modifier.width(16.dp))
             Text(
                 text = term,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -1094,7 +1102,7 @@ private fun LazyListScope.recentAddonSearches(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(CircleShape)
-                    .clickable { onRemove(term) },
+                    .clickable(onClick = { onRemove(term) }),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -1133,15 +1141,15 @@ private fun RecentSearchEntityRow(
                 .fillMaxWidth()
                 .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
                 .contextClick(onLongPress)
-                .padding(start = SEARCH_GUTTER, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                .padding(start = SEARCH_GUTTER, end = 8.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.size(52.dp)) {
+            Box(Modifier.size(48.dp)) {
                 AsyncImage(
                     model = entity.artworkUrl,
                     contentDescription = null,
                     modifier = Modifier
-                        .size(52.dp)
+                        .size(48.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .thumbnailBorder(RoundedCornerShape(8.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant),
@@ -1154,7 +1162,7 @@ private fun RecentSearchEntityRow(
             Column(Modifier.weight(1f)) {
                 Text(
                     text = entity.title,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp),
                     color = if (isCurrent) PlayingAccent else MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1162,7 +1170,7 @@ private fun RecentSearchEntityRow(
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = entity.subtitle.ifBlank { entity.entityType.name.lowercase().replaceFirstChar { it.uppercase() } },
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -1194,14 +1202,14 @@ private fun BrowseRow(item: BrowseItem, onClick: () -> Unit, onLongPress: (() ->
             .fillMaxWidth()
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress)
-            .padding(horizontal = SEARCH_GUTTER, vertical = 8.dp),
+            .padding(horizontal = SEARCH_GUTTER, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AsyncImage(
             model = item.thumbnailUrl.artworkAt(ROW_ART_PX),
             contentDescription = null,
             modifier = Modifier
-                .size(52.dp)
+                .size(48.dp)
                 .clip(
                     if (item.type == BrowseType.ARTIST) CircleShape
                     else RoundedCornerShape(8.dp),
@@ -1216,14 +1224,14 @@ private fun BrowseRow(item: BrowseItem, onClick: () -> Unit, onLongPress: (() ->
         Column(Modifier.weight(1f)) {
             Text(
                 text = item.title,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp),
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = item.subtitle.ifBlank { item.type.name.lowercase().replaceFirstChar { it.uppercase() } },
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -1260,15 +1268,20 @@ private fun SearchFilterTabs(filter: SearchFilter, onFilterChange: (SearchFilter
                     // Only the pill that isn't already selected has anything to
                     // report — re-tapping the current filter changes nothing, so
                     // buzzing for it would be feedback for a no-op.
-                    .clickable {
+                    .clickable(onClick = {
                         if (!selected) haptics.play(Haptic.Select)
                         onFilterChange(entry)
-                    }
+                    })
                     .padding(horizontal = 12.dp, vertical = 6.dp),
             ) {
                 Text(
                     text = entry.label,
-                    style = MaterialTheme.typography.labelLarge,
+                    // 15 pt Semibold, as the reference pill labels are; the
+                    // theme's labelLarge is 14 sp Medium.
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
                     color = if (selected) MaterialTheme.colorScheme.background
                     else MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
@@ -1278,5 +1291,5 @@ private fun SearchFilterTabs(filter: SearchFilter, onFilterChange: (SearchFilter
     }
 }
 
-/** Rounded, but well short of a capsule — the corner reads as a cut, not a curve. */
-private val FILTER_PILL_SHAPE = RoundedCornerShape(12.dp)
+/** A capsule: the reference filter pills are fully rounded, and the 12 dp corner read as a cut, not a curve. */
+private val FILTER_PILL_SHAPE = RoundedCornerShape(percent = 50)

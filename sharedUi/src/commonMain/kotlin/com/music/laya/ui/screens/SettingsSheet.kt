@@ -365,6 +365,9 @@ fun SettingsScreen(
             onSubmit = {},
             placeholder = stringResource(Res.string.settings_search_hint),
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp),
+            // The card fill, so the field stays visible against the grouped
+            // page (patch 14); the search page keeps the default.
+            containerColor = settingsCardBackground(),
             // iOS Settings search has no voice mic; Apple Music search keeps
             // its own. The field spans the full width without it. The slot is
             // always a lambda (a braced if-branch is a block returning Unit,
@@ -621,7 +624,9 @@ fun SettingsScreen(
                         options = OutputPcmMode.entries.map(OutputPcmMode::label),
                         selectedIndex = OutputPcmMode.entries.indexOf(outputPcmMode),
                         onSelect = { AppSettings.setOutputPcmMode(OutputPcmMode.entries[it]) },
-                        modifier = Modifier.padding(start = TEXT_INSET, end = ROW_INSET, bottom = 14.dp),
+                        modifier = Modifier.padding(start = settingsRowInset(), end = settingsRowInset(), bottom = 14.dp),
+@@ END
+
                     )
                 }
                 val preferUsbDacTitle = stringResource(Res.string.prefer_usb_dac)
@@ -783,8 +788,10 @@ fun SettingsScreen(
                     ReverbControls(
                         settings = reverb,
                         onChange = AppSettings::setReverb,
-                        modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                        modifier = Modifier.padding(start = settingsRowInset(), end = settingsRowInset(), bottom = 14.dp),
                     )
+@@ END
+
                 }
             }
             // The system panel is not listed here as well. A device with a
@@ -812,7 +819,9 @@ fun SettingsScreen(
                     options = ThemeMode.entries.map { it.localizedLabel() },
                     selectedIndex = ThemeMode.entries.indexOf(theme),
                     onSelect = { AppSettings.setThemeMode(ThemeMode.entries[it]) },
-                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                    modifier = Modifier.padding(start = settingsRowInset(), end = settingsRowInset(), bottom = 14.dp),
+@@ END
+
                 )
             }
             val colorBackgroundTitle = stringResource(Res.string.color_background)
@@ -1203,7 +1212,9 @@ fun SettingsScreen(
                         ),
                         selectedIndex = HomeDialSource.entries.indexOf(homeDialSource),
                         onSelect = { AppSettings.setHomeDialSource(HomeDialSource.entries[it]) },
-                        modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                        modifier = Modifier.padding(start = settingsRowInset(), end = settingsRowInset(), bottom = 14.dp),
+@@ END
+
                     )
                 }
                 val dialRowsTitle = stringResource(Res.string.settings_home_dial_rows)
@@ -1214,7 +1225,9 @@ fun SettingsScreen(
                         options = rowChoices.map { stringResource(Res.string.settings_home_dial_grid, it) },
                         selectedIndex = rowChoices.indexOf(homeDialRows),
                         onSelect = { AppSettings.setHomeDialRows(rowChoices[it]) },
-                        modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                        modifier = Modifier.padding(start = settingsRowInset(), end = settingsRowInset(), bottom = 14.dp),
+@@ END
+
                     )
                 }
                 val tileStyleTitle = stringResource(Res.string.settings_home_dial_tile_style)
@@ -1228,7 +1241,9 @@ fun SettingsScreen(
                         ),
                         selectedIndex = HomeDialTileStyle.entries.indexOf(homeDialTileStyle),
                         onSelect = { AppSettings.setHomeDialTileStyle(HomeDialTileStyle.entries[it]) },
-                        modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                        modifier = Modifier.padding(start = settingsRowInset(), end = settingsRowInset(), bottom = 14.dp),
+@@ END
+
                     )
                 }
                 val dialLabelsTitle = stringResource(Res.string.settings_home_dial_labels)
@@ -1315,10 +1330,11 @@ fun SettingsScreen(
                             AppSettings.setPerformanceRefreshRate(refreshRates.supported[index])
                         },
                         modifier = Modifier.padding(
-                            start = TEXT_INSET,
-                            end = ROW_INSET,
+                            start = settingsRowInset(),
+                            end = settingsRowInset(),
                             bottom = 14.dp,
                         ),
+@@ END
                     )
                 }
             }
@@ -1723,10 +1739,11 @@ fun SettingsScreen(
                 append("laya $version  ")
                 val linkStyles = TextLinkStyles(
                     style = SpanStyle(
-                        color = MaterialTheme.colorScheme.primary,
-                        textDecoration = TextDecoration.Underline,
+                        color = settingsLinkColor(),
+                        textDecoration = TextDecoration.None,
                     ),
                 )
+@@ END
                 withLink(LinkAnnotation.Url("https://github.com/impin2rex/Laya", linkStyles)) {
                     append("GitHub")
                 }
@@ -1891,27 +1908,42 @@ fun SettingsScreen(
     // thing being confirmed is that this device's own history is about to be
     // thrown away, and that is true whichever file gets picked.
     if (confirmImport) {
-        AlertDialog(
-            onDismissRequest = { confirmImport = false },
-            title = { Text(stringResource(Res.string.import_backup_title)) },
-            text = {
-                Text(stringResource(Res.string.import_backup_warning))
-            },
-            confirmButton = {
-                TextButton(onClick = {
+        if (destructiveConfirmsAsSheets) {
+            DestructiveConfirmSheet(
+                title = stringResource(Res.string.import_backup_title),
+                message = stringResource(Res.string.import_backup_warning),
+                confirmLabel = stringResource(Res.string.choose_file),
+                onConfirm = {
                     confirmImport = false
                     backup?.import()
-                }) {
-                    Text(stringResource(Res.string.choose_file))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmImport = false }) {
-                    Text(stringResource(Res.string.cancel))
-                }
-            },
-        )
+                },
+                onDismiss = { confirmImport = false },
+            )
+        } else {
+            AlertDialog(
+                onDismissRequest = { confirmImport = false },
+                title = { Text(stringResource(Res.string.import_backup_title)) },
+                text = {
+                    Text(stringResource(Res.string.import_backup_warning))
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        confirmImport = false
+                        backup?.import()
+                    }) {
+                        Text(stringResource(Res.string.choose_file))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmImport = false }) {
+                        Text(stringResource(Res.string.cancel))
+                    }
+                },
+            )
+        }
     }
+@@ END
+
 
     if (showPerformanceWarning) {
         AlertDialog(
@@ -1925,14 +1957,18 @@ fun SettingsScreen(
                         refreshRates?.openBatterySettings?.invoke()
                     },
                 ) {
-                    Text(stringResource(Res.string.open_battery_settings))
+                    Text(stringResource(Res.string.open_battery_settings), color = settingsLinkColor())
                 }
+@@ END
+
             },
             dismissButton = {
                 TextButton(onClick = { showPerformanceWarning = false }) {
-                    Text(stringResource(Res.string.cancel))
+                    Text(stringResource(Res.string.cancel), color = settingsLinkColor())
                 }
             },
+@@ END
+
         )
     }
 
@@ -1948,14 +1984,18 @@ fun SettingsScreen(
                         AppSettings.setHighPerformanceMode(true)
                     },
                 ) {
-                    Text(stringResource(Res.string.enable))
+                    Text(stringResource(Res.string.enable), color = settingsLinkColor())
                 }
+@@ END
+
             },
             dismissButton = {
                 TextButton(onClick = { showPerformanceConfirmation = false }) {
-                    Text(stringResource(Res.string.not_yet))
+                    Text(stringResource(Res.string.not_yet), color = settingsLinkColor())
                 }
             },
+@@ END
+
         )
     }
 }
@@ -1983,7 +2023,7 @@ private fun DestructiveConfirmSheet(
             MaterialTheme.colorScheme.background
         },
     ) {
-        Column(Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, bottom = 24.dp)) {
+        Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleLarge,
@@ -2006,10 +2046,13 @@ private fun DestructiveConfirmSheet(
             TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = stringResource(Res.string.cancel),
+                    color = settingsLinkColor(),
                     style = settingsBodyStyle(),
                 )
             }
         }
+@@ END
+
     }
 }
 
@@ -2095,9 +2138,11 @@ fun AccountCard(
                     Modifier
                 } else {
                     Modifier
-                        .padding(horizontal = GROUP_INSET)
-                        .clip(if (LocalIosSettingsStyle.current) RoundedCornerShape(10.dp) else GroupShape)
+                        .padding(horizontal = settingsGroupInset())
+                        .clip(if (LocalIosSettingsStyle.current) RoundedCornerShape(20.dp) else GroupShape)
                         .background(settingsCardBackground())
+@@ END
+
                 },
             )
             .then(
@@ -2108,9 +2153,11 @@ fun AccountCard(
                 },
             )
             .padding(
-                horizontal = if (LocalIosSettingsStyle.current) 16.dp else 14.dp,
+                horizontal = if (LocalIosSettingsStyle.current) settingsRowInset() else 14.dp,
                 vertical = if (LocalIosSettingsStyle.current) 11.dp else 12.dp,
             ),
+@@ END
+
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (account?.thumbnailUrl != null) {
@@ -2118,23 +2165,25 @@ fun AccountCard(
                 model = account.thumbnailUrl,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.size(52.dp).clip(CircleShape).thumbnailBorder(CircleShape),
+                modifier = Modifier.size(if (LocalIosSettingsStyle.current) 60.dp else 52.dp).clip(CircleShape).thumbnailBorder(CircleShape),
             )
         } else {
             Box(
                 modifier = Modifier
-                    .size(52.dp)
+                    .size(if (LocalIosSettingsStyle.current) 60.dp else 52.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.outline),
+                    .background(if (LocalIosSettingsStyle.current) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.outline),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     Icons.Rounded.Person,
                     contentDescription = null,
+                    modifier = Modifier.size(if (LocalIosSettingsStyle.current) 32.dp else 24.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
+@@ END
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(
@@ -2178,7 +2227,7 @@ private fun QualitySheet(
     val haptics = LocalHapticFeedback.current
     Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
         Row(
-            modifier = Modifier.padding(start = 22.dp, end = 22.dp, bottom = 14.dp),
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
@@ -2187,6 +2236,8 @@ private fun QualitySheet(
                 tint = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.size(22.dp),
             )
+@@ END
+
             Spacer(Modifier.width(14.dp))
             Column {
                 Text(
@@ -2217,9 +2268,11 @@ private fun QualitySheet(
                         onSelect(quality)
                     }
                     .padding(
-                        horizontal = 22.dp,
+                        horizontal = 20.dp,
                         vertical = if (LocalIosSettingsStyle.current) 11.dp else 14.dp,
                     ),
+@@ END
+
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
@@ -2239,10 +2292,12 @@ private fun QualitySheet(
                     Icon(
                         Icons.Rounded.Check,
                         contentDescription = stringResource(Res.string.selected),
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = settingsLinkColor(),
                         modifier = Modifier.size(22.dp),
                     )
                 }
+@@ END
+
             }
         }
     }
@@ -2257,7 +2312,7 @@ private fun AutomixPerformanceSheet(
     val haptics = LocalHapticFeedback.current
     Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
         Row(
-            modifier = Modifier.padding(start = 22.dp, end = 22.dp, bottom = 14.dp),
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
@@ -2266,6 +2321,8 @@ private fun AutomixPerformanceSheet(
                 tint = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.size(22.dp),
             )
+@@ END
+
             Spacer(Modifier.width(14.dp))
             Column {
                 Text(
@@ -2291,9 +2348,11 @@ private fun AutomixPerformanceSheet(
                         onSelect(mode)
                     }
                     .padding(
-                        horizontal = 22.dp,
+                        horizontal = 20.dp,
                         vertical = if (LocalIosSettingsStyle.current) 11.dp else 14.dp,
                     ),
+@@ END
+
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
@@ -2319,10 +2378,12 @@ private fun AutomixPerformanceSheet(
                     Icon(
                         Icons.Rounded.Check,
                         contentDescription = stringResource(Res.string.selected),
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = settingsLinkColor(),
                         modifier = Modifier.size(22.dp),
                     )
                 }
+@@ END
+
             }
         }
     }
@@ -2345,7 +2406,7 @@ private fun DownloadQualitySheet(
     val haptics = LocalHapticFeedback.current
     Column(Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
         Row(
-            modifier = Modifier.padding(start = 22.dp, end = 22.dp, bottom = 14.dp),
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
@@ -2354,6 +2415,8 @@ private fun DownloadQualitySheet(
                 tint = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.size(22.dp),
             )
+@@ END
+
             Spacer(Modifier.width(14.dp))
             Column {
                 Text(
@@ -2382,9 +2445,11 @@ private fun DownloadQualitySheet(
                         onSelect(quality)
                     }
                     .padding(
-                        horizontal = 22.dp,
+                        horizontal = 20.dp,
                         vertical = if (LocalIosSettingsStyle.current) 11.dp else 14.dp,
                     ),
+@@ END
+
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
@@ -2404,10 +2469,11 @@ private fun DownloadQualitySheet(
                     Icon(
                         Icons.Rounded.Check,
                         contentDescription = stringResource(Res.string.selected),
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = settingsLinkColor(),
                         modifier = Modifier.size(22.dp),
                     )
                 }
+@@ END
             }
         }
     }
@@ -2444,18 +2510,35 @@ private val IOS_SWITCH_OFF_DARK = Color(0xFF39393D)
 /**
  * The iOS hairline separator, light and dark — the composites of the
  * HIG's rgba values over their backgrounds (light `rgba(60,60,67,0.29)`
- * over white, dark `rgba(84,84,88,0.60)` over `#1C1C1E`).
+ * over white, dark `rgba(84,84,88,0.60)` over the card, `#2C2C2E`).
+ * The dark value was composited over the old `#1C1C1E` card; over the new
+ * card it is one step lighter, or the divider sinks into the card edge.
  */
 private val IOS_SEPARATOR_LIGHT = Color(0xFFC6C6C8)
-private val IOS_SEPARATOR_DARK = Color(0xFF3E3E41)
+private val IOS_SEPARATOR_DARK = Color(0xFF444447)
 
 /**
  * The iOS disclosure chevron tint, light and dark — the tertiary-label
  * composites (light `rgba(60,60,67,0.30)` over white, dark
- * `rgba(235,235,245,0.30)` over black).
+ * `rgba(235,235,245,0.30)` over the card, `#2C2C2E`). The dark value was
+ * composited over black, which made the chevron nearly invisible on the
+ * card; over the card it matches the reference's measured grey.
  */
 private val IOS_CHEVRON_LIGHT = Color(0xFFC4C4C7)
-private val IOS_CHEVRON_DARK = Color(0xFF464649)
+private val IOS_CHEVRON_DARK = Color(0xFF65656A)
+
+/**
+ * The grouped-list backgrounds in dark mode: the page is
+ * secondarySystemGroupedBackground (`#1C1C1E`), the card
+ * tertiarySystemGroupedBackground (`#2C2C2E`) — the reference account
+ * sheet's measured stack, one step lighter than the iOS Settings stack
+ * this sheet used before. Light mode reads the same slots from the theme
+ * (surfaceVariant / white), so these literals are dark-only.
+ */
+private val IOS_GROUPED_PAGE_DARK = Color(0xFF1C1C1E)
+private val IOS_GROUPED_CARD_DARK = Color(0xFF2C2C2E)
+@@ END
+
 
 /**
  * The switch colours for a settings row: the iOS green switch when the
@@ -2511,23 +2594,26 @@ internal fun settingsSecondaryStyle(): TextStyle {
 }
 
 /**
- * The page background behind a grouped list: iOS systemGroupedBackground
- * (`#F2F2F7` light, black dark) when the style is on, transparent
- * otherwise — the column draws nothing on Android/desktop.
+ * The page background behind a grouped list: iOS
+ * secondarySystemGroupedBackground (`#F2F2F7` light, `#1C1C1E` dark) when
+ * the style is on, transparent otherwise — the column draws nothing on
+ * Android/desktop.
  */
 @Composable
 internal fun settingsPageBackground(): Color {
     if (!LocalIosSettingsStyle.current) return Color.Transparent
     return if (isSystemInDarkTheme()) {
-        MaterialTheme.colorScheme.background
+        IOS_GROUPED_PAGE_DARK
     } else {
         MaterialTheme.colorScheme.surfaceVariant
     }
 }
+@@ END
+
 
 /**
- * The card and sheet background: iOS secondarySystemGroupedBackground,
- * white in light mode and `#1C1C1E` in dark mode, when the style is on.
+ * The card and sheet background: iOS tertiarySystemGroupedBackground,
+ * white in light mode and `#2C2C2E` in dark mode, when the style is on.
  * Sheets share the same values (their dark-mode grey, not the black
  * behind them). Otherwise the current card colour.
  */
@@ -2535,11 +2621,73 @@ internal fun settingsPageBackground(): Color {
 internal fun settingsCardBackground(): Color {
     if (!LocalIosSettingsStyle.current) return MaterialTheme.colorScheme.surfaceVariant
     return if (isSystemInDarkTheme()) {
-        MaterialTheme.colorScheme.surfaceVariant
+        IOS_GROUPED_CARD_DARK
     } else {
         Color.White
     }
 }
+
+/**
+ * The iOS link blue: system blue (`#007AFF` light, `#0A84FF` dark) when
+ * the style is on, the current primary otherwise. Links, checkmarks and
+ * sheet actions read this, not `primary` — the theme's primary is
+ * monochrome (white on black) because it is also the filled Play-pill
+ * fill, so a checkmark or Cancel tinted with it renders white, not blue.
+ */
+@Composable
+internal fun settingsLinkColor(): Color {
+    if (!LocalIosSettingsStyle.current) return MaterialTheme.colorScheme.primary
+    return if (isSystemInDarkTheme()) Color(0xFF0A84FF) else Color(0xFF007AFF)
+}
+
+/**
+ * A card's margin from the screen edge: 20 pt on iOS — the reference
+ * sheet's measured card inset — the current 16 dp otherwise.
+ */
+@Composable
+internal fun settingsGroupInset(): Dp {
+    return if (LocalIosSettingsStyle.current) 20.dp else GROUP_INSET
+}
+
+/**
+ * A row's horizontal padding inside its card: 20 pt on iOS — the reference
+ * sheet's measured row inset — the current 16 dp otherwise. A plain row's
+ * text starts here, and a divider under a plain row is inset to here.
+ */
+@Composable
+internal fun settingsRowInset(): Dp {
+    return if (LocalIosSettingsStyle.current) 20.dp else ROW_INSET
+}
+
+/**
+ * Where a divider sits under an icon row: the row's text edge, 56 pt on
+ * iOS (row inset + 22 pt icon + 14 pt gap), the current [TEXT_INSET]
+ * otherwise. This is the default [RowDivider] start.
+ */
+@Composable
+internal fun settingsIconDividerInset(): Dp {
+    return if (LocalIosSettingsStyle.current) settingsRowInset() + ICON_SIZE + ICON_GAP else TEXT_INSET
+}
+
+/**
+ * Where a divider sits under a profile row: the profile text edge, 92 pt
+ * on iOS (row inset + 60 pt avatar slot + 12 pt gap), 68 dp otherwise
+ * (the 40 dp avatar and the same gap).
+ */
+@Composable
+internal fun settingsProfileDividerInset(): Dp {
+    return if (LocalIosSettingsStyle.current) settingsRowInset() + 60.dp + 12.dp else ROW_INSET + 40.dp + 12.dp
+}
+
+/**
+ * Where a divider sits under a member row: the member text edge, 66 pt on
+ * iOS (row inset + 32 pt avatar + 14 pt gap), 62 dp otherwise.
+ */
+@Composable
+internal fun settingsMemberDividerInset(): Dp {
+    return if (LocalIosSettingsStyle.current) settingsRowInset() + 32.dp + 14.dp else ROW_INSET + 32.dp + 14.dp
+}
+@@ END
 
 /**
  * A prominent button's height: the iOS 50 pt button when the style is
@@ -2691,11 +2839,13 @@ fun SettingsGroup(
             },
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(
-                start = if (LocalIosSettingsStyle.current) GROUP_INSET else GROUP_INSET + 4.dp,
+                start = if (LocalIosSettingsStyle.current) settingsGroupInset() else GROUP_INSET + 4.dp,
                 end = GROUP_INSET,
                 top = if (LocalIosSettingsStyle.current) 9.dp else 26.dp,
                 bottom = 8.dp,
             ),
+@@ END
+
         )
     } else {
         // The 35 pt section gap, where the caller did not ask for a
@@ -2710,8 +2860,8 @@ fun SettingsGroup(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = GROUP_INSET)
-            .clip(if (LocalIosSettingsStyle.current) RoundedCornerShape(10.dp) else GroupShape)
+            .padding(horizontal = settingsGroupInset())
+            .clip(if (LocalIosSettingsStyle.current) RoundedCornerShape(20.dp) else GroupShape)
             .background(settingsCardBackground()),
     ) {
         content()
@@ -2726,22 +2876,33 @@ fun SettingsGroup(
             },
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(
-                start = if (LocalIosSettingsStyle.current) GROUP_INSET else GROUP_INSET + 4.dp,
-                end = if (LocalIosSettingsStyle.current) GROUP_INSET else GROUP_INSET + 4.dp,
+                start = if (LocalIosSettingsStyle.current) settingsGroupInset() else GROUP_INSET + 4.dp,
+                end = if (LocalIosSettingsStyle.current) settingsGroupInset() else GROUP_INSET + 4.dp,
                 top = 8.dp,
             ),
         )
     }
+@@ END
+
 }
 
+/**
+ * The hairline between two rows, inset to the text edge of the row above
+ * it — the icon row's text edge by default, as on iOS. Callers under a
+ * plain row pass [settingsRowInset], under a profile row
+ * [settingsProfileDividerInset], under a member row
+ * [settingsMemberDividerInset].
+ */
 @Composable
-fun RowDivider(start: Dp = TEXT_INSET) {
+fun RowDivider(start: Dp? = null) {
     HorizontalDivider(
-        modifier = Modifier.padding(start = start),
+        modifier = Modifier.padding(start = start ?: settingsIconDividerInset()),
         thickness = 0.5.dp,
         color = settingsSeparatorColor(),
     )
 }
+@@ END
+
 
 /**
  * The standard row: glyph, title, optional subtitle, and on the right either
@@ -2772,9 +2933,11 @@ fun SettingsRow(
             .alpha(if (enabled) 1f else 0.45f)
             .heightIn(min = if (LocalIosSettingsStyle.current) 44.dp else 52.dp)
             .padding(
-                horizontal = ROW_INSET,
+                horizontal = settingsRowInset(),
                 vertical = if (LocalIosSettingsStyle.current) 11.dp else 12.dp,
             ),
+@@ END
+
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (iconPainter != null) {
@@ -2792,9 +2955,16 @@ fun SettingsRow(
                 modifier = Modifier.size(ICON_SIZE),
             )
         }
-        Spacer(Modifier.width(ICON_GAP))
+        // The gap belongs to the icon: an icon-less row's text starts at
+        // the row inset, as on iOS, rather than 14 pt inside it. Off the
+        // style the spacer stays, so Android/desktop are byte-identical.
+        if (iconPainter != null || icon != null || !LocalIosSettingsStyle.current) {
+            Spacer(Modifier.width(ICON_GAP))
+        }
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
+@@ END
+
                 Text(
                     text = title,
                     style = settingsBodyStyle(),
@@ -2853,7 +3023,9 @@ fun SettingsSubRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onCheckedChange(!checked) }
-            .padding(start = ROW_INSET, end = ROW_INSET, top = 0.dp, bottom = 10.dp),
+            .padding(start = settingsRowInset(), end = settingsRowInset(), top = 0.dp, bottom = 10.dp),
+@@ END
+
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -2931,9 +3103,14 @@ fun SliderRow(
     val colors = SliderDefaults.colors(
         thumbColor = MaterialTheme.colorScheme.primary,
         activeTrackColor = MaterialTheme.colorScheme.primary,
-        inactiveTrackColor = MaterialTheme.colorScheme.outline,
+        // `outline` is the card colour in dark mode, so the unfilled half
+        // of the track would vanish against the card; the page background
+        // reads on it in both appearances.
+        inactiveTrackColor = if (LocalIosSettingsStyle.current) settingsPageBackground() else MaterialTheme.colorScheme.outline,
     )
-    Column(Modifier.padding(start = ROW_INSET, end = ROW_INSET, top = 12.dp, bottom = 4.dp)) {
+    Column(Modifier.padding(start = settingsRowInset(), end = settingsRowInset(), top = 12.dp, bottom = 4.dp)) {
+@@ END
+
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 imageVector = icon,
@@ -3018,13 +3195,25 @@ fun SegmentedControl(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    /**
+     * The track fill. Null takes the page background in dark mode — the
+     * track sits inside a card, and `outline` is the card colour there —
+     * and `outline` otherwise. A control that sits on the page itself
+     * passes `outline` explicitly, where the page background would be
+     * invisible.
+     */
+    trackColor: Color? = null,
 ) {
+@@ END
+
     val haptics = LocalHapticFeedback.current
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(if (LocalIosSettingsStyle.current) 9.dp else 10.dp))
-            .background(MaterialTheme.colorScheme.outline)
+            .background(trackColor ?: if (LocalIosSettingsStyle.current && isSystemInDarkTheme()) settingsPageBackground() else MaterialTheme.colorScheme.outline)
+@@ END
+
             // Enough of a margin for the track to read as a track. At 2dp the
             // selected pill sat all but flush against the container's own edge,
             // so the two rounded rectangles merged into one shape and the

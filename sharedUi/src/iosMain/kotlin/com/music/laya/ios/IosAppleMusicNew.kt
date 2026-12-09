@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -41,6 +42,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.music.laya.data.innertube.InnertubeParser
 import com.music.laya.data.model.HEADER_ART_PX
@@ -69,7 +71,6 @@ import com.music.laya.ui.components.contextClick
 import com.music.laya.ui.components.feedSkeleton
 import com.music.laya.ui.components.longPressMenuClickable
 import com.music.laya.ui.icons.LayaIcons
-import com.music.laya.ui.screens.MOOD_CARD_ASPECT
 import com.music.laya.ui.screens.MoodGenreSleeve
 import com.music.laya.ui.screens.Shelf
 import org.jetbrains.compose.resources.stringResource
@@ -215,18 +216,33 @@ internal fun IosAppleMusicNewScreen(
                     }
                     content.otherShelves.forEach { shelf ->
                         item(key = "shelf|${shelf.title}") {
-                            Shelf(
-                                shelf = shelf,
-                                // A song card plays on its own; a release card
-                                // opens its page, as the home feed does.
-                                onItemClick = { item ->
-                                    item.toPlayableSong()?.let { onSongClick(listOf(it), 0) }
-                                        ?: onShelfItemClick(item)
-                                },
-                                onItemLongPress = { item ->
-                                    item.toPlayableSong()?.let(onSongLongPress)
-                                },
-                            )
+                            // The shared Shelf's defaults are the shared
+                            // screens' measurements; the iOS values are
+                            // passed here so these shelves match the Home
+                            // tab's (patch 54).
+                            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                                val cardWidth = minOf(maxWidth * 0.41f, 180.dp)
+                                Shelf(
+                                    shelf = shelf,
+                                    // A song card plays on its own; a release card
+                                    // opens its page, as the home feed does.
+                                    onItemClick = { item ->
+                                        item.toPlayableSong()?.let { onSongClick(listOf(it), 0) }
+                                            ?: onShelfItemClick(item)
+                                    },
+                                    onItemLongPress = { item ->
+                                        item.toPlayableSong()?.let(onSongLongPress)
+                                    },
+                                    cardWidth = cardWidth,
+                                    artworkCorner = 7.dp,
+                                    contentGutter = NEW_GUTTER,
+                                    cardSpacing = 12.dp,
+                                    titleFontSize = 16.sp,
+                                    subtitleFontSize = 14.sp,
+                                    showArtworkBorder = false,
+                                    header = { NewSectionHeader(title = shelf.title) },
+                                )
+                            }
                         }
                     }
                     if (hero == null && content.nonstop.isEmpty() && content.songs.isEmpty() &&
@@ -351,7 +367,9 @@ private fun NewHeroCard(
     Column(modifier.padding(horizontal = NEW_GUTTER)) {
         Text(
             text = hero.eyebrow().uppercase(),
-            style = MaterialTheme.typography.labelLarge,
+            // ~12 pt Semibold, measured from the reference hero eyebrow
+            // (the theme's labelLarge is 14 sp).
+            style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp),
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
@@ -360,7 +378,9 @@ private fun NewHeroCard(
         Spacer(Modifier.height(4.dp))
         Text(
             text = hero.title(),
-            style = MaterialTheme.typography.headlineMedium,
+            // Title 3, 20 pt bold — measured from the reference hero title
+            // (the shared headlineMedium slot is 22 pt).
+            style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onBackground,
             maxLines = 2,
@@ -370,7 +390,11 @@ private fun NewHeroCard(
         if (subtitle.isNotBlank()) {
             Text(
                 text = subtitle,
-                style = MaterialTheme.typography.headlineMedium,
+                // 20 pt regular grey, measured from the reference hero
+                // subtitle — the same size as the title but regular, not a
+                // second bold 22 pt line.
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Normal,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -448,7 +472,7 @@ private fun NewSectionHeader(
                 imageVector = LayaIcons.ChevronRight,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(16.dp),
             )
         }
     }
@@ -463,7 +487,7 @@ private fun NewMoodRow(
 ) {
     ShelfRow(
         contentPadding = PaddingValues(horizontal = NEW_GUTTER),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         modifier = modifier,
     ) {
         items(items, key = { "${it.browseId}|${it.params}" }) { item ->
@@ -488,14 +512,18 @@ private fun NewMoodCard(
         MoodGenreSleeve(
             item = item,
             modifier = Modifier
-                .aspectRatio(MOOD_CARD_ASPECT)
+                // 16:9, as the reference mood cards are (180 pt wide,
+                // 101 pt tall); the shared sleeve aspect (2.1) is wider
+                // and shorter. The sleeve scales with its height, so its
+                // covers and title hold at the taller shape.
+                .aspectRatio(16f / 9f)
                 .clip(RoundedCornerShape(14.dp))
                 .longPressMenuClickable(onClick = onClick, onLongClick = null),
         )
         Spacer(Modifier.height(8.dp))
         Text(
             text = stringResource(Res.string.listen_now),
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -532,30 +560,30 @@ private fun NewSongRow(
             .padding(horizontal = NEW_GUTTER, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(56.dp)) {
+        Box(Modifier.size(48.dp)) {
             AsyncImage(
                 model = song.thumbnailUrl.artworkAt(ROW_ART_PX),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(56.dp)
+                    .size(48.dp)
                     .clip(RoundedCornerShape(8.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             )
             if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 text = song.title,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp),
                 color = if (isCurrent) PlayingAccent else MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = song.artist,
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -566,22 +594,23 @@ private fun NewSongRow(
                 imageVector = Icons.Rounded.MoreHoriz,
                 contentDescription = stringResource(Res.string.more),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
             )
         }
     }
 }
 
-/** A mood card's width: about one and a half cards fit beside it on a phone. */
-private val NEW_MOOD_CARD_WIDTH = 240.dp
+/** A mood card's width: 180 pt on the reference page, so two cards fit beside a third peeking — not one and a half. */
+private val NEW_MOOD_CARD_WIDTH = 180.dp
 
-/** The hero artwork's width over height, as the reference screen frames it. */
-private const val NEW_HERO_ASPECT = 1.4f
+/** The hero artwork's width over height, as the reference screen frames it (372 pt wide, 245 pt tall). */
+private const val NEW_HERO_ASPECT = 1.5f
 
 /** Space after a section's last row, before the next header. */
 private val NEW_SECTION_GAP = 26.dp
 
 /** Divider inset: gutter + artwork + gap, so the rule starts under the text. */
-private val NEW_SONG_DIVIDER_INSET = NEW_GUTTER + 56.dp + 12.dp
+private val NEW_SONG_DIVIDER_INSET = NEW_GUTTER + 48.dp + 14.dp
 
 /** Rows shown before the header's full list takes over. */
 private const val BEST_NEW_SONGS_ROWS = 10

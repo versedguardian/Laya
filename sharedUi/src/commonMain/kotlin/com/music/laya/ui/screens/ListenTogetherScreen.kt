@@ -977,7 +977,9 @@ private fun InAParty(
                 .fillMaxWidth()
                 .padding(top = 18.dp, bottom = 14.dp),
         )
-        RowDivider()
+        RowDivider(start = settingsRowInset())
+@@ END
+
         SettingsRow(
             icon = Icons.Rounded.ContentCopy,
             title = stringResource(Res.string.copy_code),
@@ -1003,9 +1005,11 @@ private fun InAParty(
     ) {
         if (state.you?.isHost == true) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = ROW_INSET, vertical = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = settingsRowInset(), vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+@@ END
+
                 Column(Modifier.weight(1f)) {
                     Text(
                         stringResource(Res.string.listen_together_party_size),
@@ -1014,13 +1018,17 @@ private fun InAParty(
                     )
                     Text(stringResource(Res.string.listen_together_host_controls), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                TextButton(onClick = { onSetCapacity(state.maxMembers - 1) }, enabled = state.maxMembers > maxOf(2, state.members.size)) { Text("−", style = settingsBodyStyle(), color = MaterialTheme.colorScheme.onSurface) }
+                TextButton(onClick = { onSetCapacity(state.maxMembers - 1) }, enabled = state.maxMembers > maxOf(2, state.members.size)) { Text("−", style = settingsBodyStyle(), color = settingsLinkColor()) }
+@@ END
+
                 Text("${state.maxMembers}", style = settingsBodyStyle().copy(fontWeight = FontWeight.W600), color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.width(28.dp), textAlign = TextAlign.Center)
-                TextButton(onClick = { onSetCapacity(state.maxMembers + 1) }, enabled = state.maxMembers < 10) { Text("+", style = settingsBodyStyle(), color = MaterialTheme.colorScheme.onSurface) }
+                TextButton(onClick = { onSetCapacity(state.maxMembers + 1) }, enabled = state.maxMembers < 10) { Text("+", style = settingsBodyStyle(), color = settingsLinkColor()) }
             }
-            RowDivider()
+            RowDivider(start = settingsRowInset())
             SettingsRow(
                 icon = Icons.Rounded.Lock,
+@@ END
+
                 title = stringResource(Res.string.listen_together_host_only),
                 subtitle = stringResource(Res.string.listen_together_host_only_subtitle),
                 trailing = {
@@ -1043,7 +1051,9 @@ private fun InAParty(
             RowDivider()
         }
         state.members.forEachIndexed { index, member ->
-            if (index > 0) RowDivider()
+            if (index > 0) RowDivider(start = settingsMemberDividerInset())
+@@ END
+
             MemberRow(member = member, isYou = member.memberId == state.you?.memberId, canKick = state.you?.isHost == true && !member.isHost, onKick = { onKick(member.memberId) })
         }
     }
@@ -1153,9 +1163,11 @@ private fun MemberRow(member: PartyMember, isYou: Boolean, canKick: Boolean = fa
             .fillMaxWidth()
             .heightIn(min = if (LocalIosSettingsStyle.current) 44.dp else 52.dp)
             .padding(
-                horizontal = ROW_INSET,
+                horizontal = settingsRowInset(),
                 vertical = if (LocalIosSettingsStyle.current) 11.dp else 10.dp,
             ),
+@@ END
+
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -1237,7 +1249,8 @@ private fun PartyActivityList(entries: List<PartyActivity>) {
                 .height(156.dp)
                 .background(MaterialTheme.colorScheme.surface)
                 .verticalScroll(logScroll)
-                .padding(horizontal = ROW_INSET, vertical = 8.dp),
+                .padding(horizontal = settingsRowInset(), vertical = 8.dp),
+@@ END
         ) {
             entries.forEach { entry ->
                 val timestamp = PartyPlatform.host.formatTime(entry.atMs)

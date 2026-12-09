@@ -3,7 +3,10 @@ package com.music.laya.ui.screens
 import com.music.laya.sharedui.resources.Res
 import com.music.laya.sharedui.resources.retry
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.PaddingValues
+@@ END
+
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -52,9 +55,11 @@ fun HistoryScreen(
 ) {
     LazyColumn(
         state = listState,
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().background(settingsPageBackground()),
         contentPadding = contentPadding,
     ) {
+@@ END
+
         // iOS only: the large title, as the other pushed pages draw one.
         // Same metrics as the Library tab's title.
         if (title != null) {
@@ -63,7 +68,9 @@ fun HistoryScreen(
                     text = title,
                     style = MaterialTheme.typography.displayLarge,
                     color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 14.dp),
+@@ END
+
                 )
             }
         }
@@ -99,8 +106,13 @@ fun HistoryScreen(
                         HorizontalDivider(
                             modifier = Modifier.padding(start = ROW_DIVIDER_INSET),
                             thickness = 0.5.dp,
-                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                            color = if (LocalIosSettingsStyle.current) {
+                                settingsSeparatorColor()
+                            } else {
+                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                            },
                         )
+@@ END
                     }
                 }
             }

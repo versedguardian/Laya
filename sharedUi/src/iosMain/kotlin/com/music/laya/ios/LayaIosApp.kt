@@ -1045,7 +1045,25 @@ fun LayaIosApp(engine: AudioEngine, onStatusBarLight: (Boolean) -> Unit = {}) {
         )
     }
     val navBarScroll = rememberFloatingTabBarScrollConnection()
-    var barHeight by remember(song != null) { mutableStateOf(0.dp) }
+    // The chrome's height, one maximum per configuration, never reset:
+    // the expanded chrome (mini player + tab bar) is taller than the
+    // minimised one (a single row) and taller than the tab bar alone
+    // (nothing playing), and the pages' bottom padding must cover the
+    // tallest chrome the app can show, in every scroll state. The old
+    // single value was keyed on whether a track was loaded, so starting
+    // a track while scrolled down threw the measured expanded height
+    // away and the first measurement after the reset was the minimised
+    // height — the last row then sat under the re-expanded chrome
+    // until the next expansion was measured. Each bucket keeps its
+    // maximum for the life of this composition instead, and the padding
+    // reads the bucket for the chrome as it is now, so a new session
+    // starts with the expanded height already known.
+    var barHeightWithSong by remember { mutableStateOf(0.dp) }
+    var barHeightWithoutSong by remember { mutableStateOf(0.dp) }
+    val barHeight = if (song != null) barHeightWithSong else barHeightWithoutSong
+    // Breathing room between the last row and the chrome's top edge, so
+    // the last row never sits flush against the pills.
+    val barHeightClearance = 12.dp
     // The haze state the floating chrome samples. Created here, where the
     // pages it blurs are, and passed to the chrome at its call site.
     val chromeHaze = remember { HazeState() }
@@ -1067,7 +1085,6 @@ fun LayaIosApp(engine: AudioEngine, onStatusBarLight: (Boolean) -> Unit = {}) {
                     Box(
                         Modifier.fillMaxSize()
                             .layerBackdrop(appBackdrop)
-                            .then(if (!reduceDynamicBlur) Modifier.hazeSource(chromeHaze) else Modifier)
                             .nestedScroll(navBarScroll)
                     ) {
                         // In a layer of its own, so its drift redraws only itself, not the pages over it.
@@ -1075,7 +1092,14 @@ fun LayaIosApp(engine: AudioEngine, onStatusBarLight: (Boolean) -> Unit = {}) {
                         // A detail page draws its own header up under the status bar (as Android's edge to edge does), so only the other pages are inset here.
                         // Pages that draw behind the status bar themselves (Android's edge-to-edge detail and Replay).
                         val onDetail = stack.lastOrNull() is IosPage.Detail || stack.lastOrNull() === IosPage.Replay
-                        Box(Modifier.fillMaxSize().then(if (onDetail) Modifier else Modifier.windowInsetsPadding(WindowInsets.statusBars))) {
+                        // The chrome's haze source: the pages box itself, so the
+                        // glass samples the scrolling page content directly,
+                        // with no layer-recording node in between.
+                        Box(
+                            Modifier.fillMaxSize()
+                                .then(if (onDetail) Modifier else Modifier.windowInsetsPadding(WindowInsets.statusBars))
+                                .then(if (!reduceDynamicBlur) Modifier.hazeSource(chromeHaze) else Modifier)
+                        ) {
                             val top = stack.lastOrNull()
                             when (if (top == null) tab else -1) {
                             -1 -> {
@@ -1271,7 +1295,7 @@ fun LayaIosApp(engine: AudioEngine, onStatusBarLight: (Boolean) -> Unit = {}) {
                                         ReplayScreen(
                                             state = replay,
                                             holder = account?.name.orEmpty(),
-                                            gutter = PAGE_GUTTER,
+                                            gutter = 20.dp, // One gutter, like every other iOS settings page (was PAGE_GUTTER = 16).
                                             onPeriodChange = setReplayPeriod,
                                             onOpenStory = { replayStory = it },
                                             // Android starts a station off the tapped track; AutoPlay carries on as the radio here.
@@ -1292,40 +1316,46 @@ fun LayaIosApp(engine: AudioEngine, onStatusBarLight: (Boolean) -> Unit = {}) {
                                             landingPage = replayLandingPage,
                                         )
                                     }
-                                    IosPage.Settings -> CompositionLocalProvider(LocalIosSettingsStyle provides true) {
-                                        SettingsScreen(
-                                            windowWidth = this@BoxWithConstraints.maxWidth,
-                                            signedIn = signedIn,
-                                            account = account,
-                                            onSignIn = { showLogin = true },
-                                            onSignOut = { scope.launch { IosAuth.signOut() } },
-                                            contentPadding = PaddingValues(top = 56.dp, bottom = barHeight),
-                                            // Opens the account page; Last.fm / Spotify / Discord live behind it on Android (5e).
-                                            onEqualizer = { stack = stack + IosPage.Equalizer },
-                                            onOpenReplay = { replayLandingPage = ReplayStoryPage.INTRO; stack = stack + IosPage.Replay },
-                                            onSources = { stack = stack + IosPage.Sources },
-                                            onListenTogether = { stack = stack + IosPage.ListenTogether },
-                                            // No separate account destination any more: the account
-                                            // section is the top of this sheet. The canvas row
-                                            // returns to the front page, where that section lives.
-                                            onSpotifyCanvasAuth = { com.music.laya.ui.screens.SettingsPages.closePage() },
-                                            sheetTitle = Res.string.laya_settings,
-                                            destructiveConfirmsAsSheets = true,
-                                            accountSection = { query ->
-                                                IosAccountSection(
-                                                    signedIn = signedIn,
-                                                    account = account,
-                                                    onSignIn = { showLogin = true },
-                                                    // Removes the login in use; the next one takes over.
-                                                    onSignOut = { scope.launch { IosAuth.activeAccountId.value?.let { IosAuth.remove(it) } } },
-                                                    onSpotify = { if (spotifyConnected) stack = stack + IosPage.Spotify else showSpotifyLogin = true },
-                                                    onSpotifyDisconnect = { scope.launch { IosSpotify.signOut() } },
-                                                    query = query,
-                                                )
-                                            },
-                                            onEditSignatureApi = { editingSignatureApi = true },
-                                            onLyricsSources = { stack = stack + IosPage.LyricsSources },
-                                        )
+                                    IosPage.Settings -> IosSettingsSheet(onDismiss = { stack = stack.dropLast(1) }) {
+                                        CompositionLocalProvider(LocalIosSettingsStyle provides true) {
+                                            SettingsScreen(
+                                                windowWidth = this@BoxWithConstraints.maxWidth,
+                                                signedIn = signedIn,
+                                                account = account,
+                                                onSignIn = { showLogin = true },
+                                                onSignOut = { scope.launch { IosAuth.signOut() } },
+                                                // The navigation-bar inset, not the chrome height:
+                                                // the chrome floats over the tabs, never over a
+                                                // sheet, so its height has nothing to do with
+                                                // how far the last row sits from this edge.
+                                                contentPadding = PaddingValues(top = 56.dp, bottom = WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding()),
+                                                // Opens the account page; Last.fm / Spotify / Discord live behind it on Android (5e).
+                                                onEqualizer = { stack = stack + IosPage.Equalizer },
+                                                onOpenReplay = { replayLandingPage = ReplayStoryPage.INTRO; stack = stack + IosPage.Replay },
+                                                onSources = { stack = stack + IosPage.Sources },
+                                                onListenTogether = { stack = stack + IosPage.ListenTogether },
+                                                // No separate account destination any more: the account
+                                                // section is the top of this sheet. The canvas row
+                                                // returns to the front page, where that section lives.
+                                                onSpotifyCanvasAuth = { com.music.laya.ui.screens.SettingsPages.closePage() },
+                                                sheetTitle = Res.string.laya_settings,
+                                                destructiveConfirmsAsSheets = true,
+                                                accountSection = { query ->
+                                                    IosAccountSection(
+                                                        signedIn = signedIn,
+                                                        account = account,
+                                                        onSignIn = { showLogin = true },
+                                                        // Removes the login in use; the next one takes over.
+                                                        onSignOut = { scope.launch { IosAuth.activeAccountId.value?.let { IosAuth.remove(it) } } },
+                                                        onSpotify = { if (spotifyConnected) stack = stack + IosPage.Spotify else showSpotifyLogin = true },
+                                                        onSpotifyDisconnect = { scope.launch { IosSpotify.signOut() } },
+                                                        query = query,
+                                                    )
+                                                },
+                                                onEditSignatureApi = { editingSignatureApi = true },
+                                                onLyricsSources = { stack = stack + IosPage.LyricsSources },
+                                            )
+                                        }
                                     }
                                     IosPage.Spotify -> CompositionLocalProvider(LocalIosSettingsStyle provides true) {
                                         SpotifyLibraryScreen(
@@ -1699,26 +1729,53 @@ fun LayaIosApp(engine: AudioEngine, onStatusBarLight: (Boolean) -> Unit = {}) {
                     }
                     // AutoMix's artwork transition in the docked mini player, owned here where the queue is known.
                     val miniAutoMixArtwork = rememberMiniAutoMixArtwork(song, player.queue, player.index)
-                    CompositionLocalProvider(LocalMiniAutoMixArtwork provides miniAutoMixArtwork) {
-                    AppleMusicChrome(
-                        tabs = tabs,
-                        selectedIndex = tab,
-                        onTabSelected = { focusManager.clearFocus(); tab = it; stack = emptyList() },
-                        scrollConnection = navBarScroll,
-                        song = song,
-                        isPlaying = player.isPlaying,
-                        isLoading = player.isLoading,
-                        onPlayPause = player::togglePlayPause,
-                        onNext = player::next,
-                        onPrevious = player::previous,
-                        onExpand = sheetMotion::open,
-                        dock = playerDock,
-                        pull = sheetMotion,
-                        hazeState = chromeHaze,
-                        modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged {
-                            barHeight = maxOf(barHeight, with(density) { it.height.toDp() })
+                    // The floating chrome belongs to the five tabs: it shows
+                    // only on a tab screen with no modal over it. A pushed
+                    // page is a full-screen surface with its own back control,
+                    // and every sheet, dialog, menu and full-screen flow is a
+                    // modal that covers the chrome, so the chrome hides for
+                    // all of them rather than floating over their content.
+                    // The chrome is a sibling of the pages, never inside the
+                    // haze source, so hiding it never disturbs the blur.
+                    val modalOverlayOpen = !onboardingComplete || nowPlayingOpen || replayStory != null ||
+                        showReplayShare || menuSong != null || playlistTarget != null ||
+                        queuePlaylistSongs != null || localPlaylistTarget != null ||
+                        localPlaylistMenuId != null || showCreateLocalPlaylist ||
+                        infoTarget != null || sleepPicker || testSheet != null ||
+                        showLogin || verifying != null || showSpotifyLogin ||
+                        showSpotifyImport || editingPartyServer || editingSignatureApi
+                    val chromeVisible = stack.isEmpty() && !modalOverlayOpen
+                    if (chromeVisible) CompositionLocalProvider(LocalMiniAutoMixArtwork provides miniAutoMixArtwork) {
+                    // The chrome's whole footprint, measured from outside
+                    // it: the wrapper's size is the pills plus the bottom
+                    // margin the chrome pads itself with, so the pages'
+                    // bottom padding covers the chrome however tall it is.
+                    // The chrome itself keeps its own modifier chain; only
+                    // the measurement moves out to the wrapper.
+                    Box(
+                        Modifier.align(Alignment.BottomCenter).onSizeChanged {
+                            val measured = with(density) { it.height.toDp() } + barHeightClearance
+                            if (song != null) barHeightWithSong = maxOf(barHeightWithSong, measured)
+                            else barHeightWithoutSong = maxOf(barHeightWithoutSong, measured)
                         },
-                    )
+                    ) {
+                        AppleMusicChrome(
+                            tabs = tabs,
+                            selectedIndex = tab,
+                            onTabSelected = { focusManager.clearFocus(); tab = it; stack = emptyList() },
+                            scrollConnection = navBarScroll,
+                            song = song,
+                            isPlaying = player.isPlaying,
+                            isLoading = player.isLoading,
+                            onPlayPause = player::togglePlayPause,
+                            onNext = player::next,
+                            onPrevious = player::previous,
+                            onExpand = sheetMotion::open,
+                            dock = playerDock,
+                            pull = sheetMotion,
+                            hazeState = chromeHaze,
+                        )
+                    }
                     }
 
                     AnimatedVisibility(

@@ -14,6 +14,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,7 +37,6 @@ import com.music.laya.sharedui.resources.app_icon_liquid_glass_dark
 import com.music.laya.sharedui.resources.ios_icon_default
 import com.music.laya.sharedui.resources.ios_icon_liquid_glass
 import com.music.laya.sharedui.resources.ios_icon_liquid_glass_dark
-import com.music.laya.ui.screens.ROW_INSET
 import com.music.laya.ui.screens.SettingsRow
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.StringResource
@@ -81,7 +82,7 @@ internal fun IosAppIconPicker() {
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+            .padding(start = 20.dp, end = 20.dp, bottom = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         IosAppIcon.entries.forEach { option ->
@@ -116,6 +117,16 @@ internal fun IosAppIconPicker() {
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                     modifier = Modifier.padding(top = 6.dp),
                 )
+                if (selected) {
+                    // The selection checkmark: colour + weight alone do not
+                    // say selected in an iOS picker.
+                    Icon(
+                        Icons.Rounded.Check,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp).padding(top = 4.dp),
+                    )
+                }
             }
         }
     }

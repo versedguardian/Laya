@@ -17,21 +17,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -39,6 +35,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.music.laya.data.listentogether.ListenTogether
+import com.music.laya.ui.theme.LayaSwitch
 import com.music.laya.data.listentogether.PartyPreview
 import com.music.laya.sharedui.resources.Res
 import com.music.laya.sharedui.resources.cancel
@@ -68,6 +65,7 @@ import com.music.laya.ui.components.PillTextField
 import com.music.laya.ui.screens.ICON_GAP
 import com.music.laya.ui.screens.MemberAvatarStack
 import com.music.laya.ui.screens.PartyCodeField
+import com.music.laya.ui.screens.settingsLinkColor
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -270,20 +268,14 @@ internal fun IosCreatePartySheet(
             }
         }
         Spacer(Modifier.height(24.dp))
-        Button(
+        AppleButton(
             onClick = onCreate,
-            enabled = enabled && !busy,
-            shape = RoundedCornerShape(percent = 50),
+            label = stringResource(
+                if (busy) Res.string.listen_together_creating else Res.string.listen_together_create_action,
+            ),
             modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) {
-            Text(
-                text = stringResource(
-                    if (busy) Res.string.listen_together_creating else Res.string.listen_together_create_action,
-                ),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
+            enabled = enabled && !busy,
+        )
         IosSheetError(error)
         Spacer(Modifier.height(12.dp))
     }
@@ -320,20 +312,14 @@ internal fun IosJoinPartySheet(
             onSubmit = onSubmit,
         )
         Spacer(Modifier.height(20.dp))
-        Button(
+        AppleButton(
             onClick = onSubmit,
-            enabled = enabled && !busy && code.length == ListenTogether.CODE_LENGTH,
-            shape = RoundedCornerShape(percent = 50),
+            label = stringResource(
+                if (busy) Res.string.listen_together_joining else Res.string.listen_together_join_action,
+            ),
             modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) {
-            Text(
-                text = stringResource(
-                    if (busy) Res.string.listen_together_joining else Res.string.listen_together_join_action,
-                ),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
+            enabled = enabled && !busy && code.length == ListenTogether.CODE_LENGTH,
+        )
         IosSheetError(error)
         Spacer(Modifier.height(16.dp))
     }
@@ -422,24 +408,18 @@ internal fun IosJoinConfirmSheet(
             )
         }
         Spacer(Modifier.height(20.dp))
-        Button(
+        AppleButton(
             onClick = onJoin,
-            enabled = !busy && !preview.isFull,
-            shape = RoundedCornerShape(percent = 50),
+            label = stringResource(
+                when {
+                    preview.isFull -> Res.string.listen_together_full
+                    busy -> Res.string.listen_together_joining
+                    else -> Res.string.listen_together_join_action
+                },
+            ),
             modifier = Modifier.fillMaxWidth().height(52.dp),
-        ) {
-            Text(
-                text = stringResource(
-                    when {
-                        preview.isFull -> Res.string.listen_together_full
-                        busy -> Res.string.listen_together_joining
-                        else -> Res.string.listen_together_join_action
-                    },
-                ),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
+            enabled = !busy && !preview.isFull,
+        )
         IosSheetError(error)
         Spacer(Modifier.height(4.dp))
         TextButton(
@@ -449,7 +429,7 @@ internal fun IosJoinConfirmSheet(
             Text(
                 text = stringResource(Res.string.listen_together_not_now),
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = settingsLinkColor(),
             )
         }
         Spacer(Modifier.height(4.dp))
@@ -518,17 +498,11 @@ internal fun IosServerSwitchSheet(
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(24.dp))
-            Button(
+            AppleButton(
                 onClick = onConfirm,
-                shape = RoundedCornerShape(percent = 50),
+                label = stringResource(Res.string.listen_together_custom_server_switch_and_join),
                 modifier = Modifier.fillMaxWidth().height(52.dp),
-            ) {
-                Text(
-                    text = stringResource(Res.string.listen_together_custom_server_switch_and_join),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
+            )
             Spacer(Modifier.height(6.dp))
             TextButton(
                 onClick = onDismiss,
@@ -537,7 +511,7 @@ internal fun IosServerSwitchSheet(
                 Text(
                     text = stringResource(Res.string.cancel),
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = settingsLinkColor(),
                 )
             }
             Spacer(Modifier.height(12.dp))
@@ -546,14 +520,9 @@ internal fun IosServerSwitchSheet(
 }
 
 /**
- * The host-only switch in its iOS colours: green track (#34C759, the
- * system switch green) with a white thumb when on, system gray
- * (#787880) when off. The rest of the app's switches still render in
- * the theme's monochrome primary — that is the phase-2 follow-up, not
- * this flow — so this is the first green switch in the app; adopting
- * the green app-wide, or bringing this one back to monochrome for
- * consistency, is a coordinator call, recorded here rather than
- * decided silently.
+ * The host-only switch: the shared green switch ([LayaSwitch]), the
+ * same one the rest of the app uses — system green on, system gray
+ * off, resolved per theme rather than hardcoded.
  *
  * The switch keeps its Material3 shape (51x31 pt, the iOS switch's own
  * size); Compose has no UIKit `UISwitch` binding to call, and drawing
@@ -562,16 +531,5 @@ internal fun IosServerSwitchSheet(
  */
 @Composable
 internal fun IosHostOnlySwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    Switch(
-        checked = checked,
-        onCheckedChange = onCheckedChange,
-        colors = SwitchDefaults.colors(
-            checkedTrackColor = Color(0xFF34C759),
-            checkedThumbColor = Color.White,
-            checkedBorderColor = Color(0xFF34C759),
-            uncheckedThumbColor = Color.White,
-            uncheckedTrackColor = Color(0xFF787880),
-            uncheckedBorderColor = Color(0xFF787880),
-        ),
-    )
+    LayaSwitch(checked = checked, onCheckedChange = onCheckedChange)
 }

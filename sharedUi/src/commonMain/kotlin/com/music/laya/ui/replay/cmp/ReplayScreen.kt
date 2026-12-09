@@ -5,6 +5,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,6 +36,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -180,7 +183,6 @@ fun ReplayScreen(
         )
 
         val textColor = if (dark) Color.White else Color.Black
-        val textVariant = if (dark) Color.White.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.55f)
 
         LazyColumn(
             state = listState,
@@ -430,13 +432,15 @@ private fun replayChartIndex(summary: ReplaySummary, page: ReplayStoryPage): Int
 @Composable
 private fun ReplayActionRow(icon: ImageVector, label: String, dark: Boolean, gutter: Dp, onClick: () -> Unit) {
     val textColor = if (dark) Color.White else Color.Black
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
     Row(
         Modifier
             .padding(horizontal = gutter, vertical = 18.dp)
             .fillMaxWidth()
             .clip(RoundedCornerShape(if (LocalIosSettingsStyle.current) 10.dp else 14.dp))
-            .background(textColor.copy(alpha = 0.12f))
-            .clickable(onClick = onClick)
+            .background(textColor.copy(alpha = if (pressed) 0.20f else 0.12f))
+            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
             .padding(
                 horizontal = 16.dp,
                 vertical = if (LocalIosSettingsStyle.current) 11.dp else 14.dp,
@@ -510,10 +514,17 @@ private fun ReplayChartRow(row: ReplayRow, circular: Boolean, dark: Boolean, gut
     val textColor = if (dark) Color.White else Color.Black
     val textVariant = if (dark) Color.White.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.55f)
     val shape = if (circular) CircleShape else RoundedCornerShape(6.dp)
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
     Row(
         Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .clip(RoundedCornerShape(8.dp))
+            .background(
+                if (pressed) textColor.copy(alpha = 0.08f) else Color.Transparent,
+                RoundedCornerShape(8.dp),
+            )
+            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
             .padding(horizontal = gutter, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
