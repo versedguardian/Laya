@@ -3,15 +3,12 @@ package com.music.laya.ios
 
 import com.music.laya.sharedui.resources.*
 import org.jetbrains.compose.resources.stringResource
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,7 +33,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.NorthWest
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
@@ -59,6 +55,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -70,7 +68,6 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.music.laya.data.model.BrowseItem
 import com.music.laya.data.model.BrowseType
-import com.music.laya.data.model.EntityType
 import com.music.laya.data.model.MoodGenre
 import com.music.laya.data.model.MoodGenreSection
 import com.music.laya.data.model.ROW_ART_PX
@@ -81,7 +78,6 @@ import com.music.laya.data.model.Song
 import com.music.laya.data.model.UiState
 import com.music.laya.data.model.artworkAt
 import com.music.laya.data.model.playingRowMatcher
-import com.music.laya.data.model.toSong
 import com.music.laya.ui.components.MessageState
 import com.music.laya.ui.components.PlayingAccent
 import com.music.laya.ui.components.RowMoreButton
@@ -93,22 +89,59 @@ import com.music.laya.ui.components.SwipeToQueueBox
 import com.music.laya.ui.components.VoiceSearchButton
 import com.music.laya.ui.components.contextClick
 import com.music.laya.ui.components.longPressMenuClickable
+import com.music.laya.ui.components.searchSecondaryLabel
 import com.music.laya.ui.components.songListSkeleton
+import com.music.laya.ui.components.sourceQualityBadge
 import com.music.laya.ui.components.thumbnailBorder
+import com.music.laya.ui.components.tierLabel
 import com.music.laya.ui.haptics.Haptic
 import com.music.laya.ui.haptics.rememberHaptics
+import com.music.laya.ui.icons.LayaIcons
 import com.music.laya.ui.screens.RecognitionIcon
 
 /** The inset every Search content edge sits at on iOS, measured from the reference (20 pt). The shared `PAGE_GUTTER` stays 16 dp; this file's edges use the iOS-local value. */
 private val SEARCH_GUTTER = 20.dp
 
-/** Divider inset for the song rows: gutter + artwork + gap, so the rule starts under the text (20 + 48 + 14). The shared inset (84 dp) is built on the shared gutter and artwork and sits 2 dp right of the iOS text. */
-private val SEARCH_SONG_DIVIDER_INSET = SEARCH_GUTTER + 48.dp + 14.dp
+/** The results field's height, measured from the reference (44 pt); the shared field is 46 dp. */
+private val SEARCH_FIELD_HEIGHT = 44.dp
+
+/**
+ * The results field's fill, and the separate cancel control's: the
+ * reference dark fill, and the light fill that matches it — the shared
+ * surfaceVariant is a touch lighter in the light appearance, so the field
+ * would read as the page rather than as a field.
+ */
+private val SEARCH_FIELD_FILL_DARK = Color(0xFF1C1C1E)
+private val SEARCH_FIELD_FILL_LIGHT = Color(0xFFE8E8ED)
+
+/** The separate circular cancel control beside the results field: the field's height, 11 pt clear of it. */
+private val SEARCH_CANCEL_SIZE = 44.dp
+private val SEARCH_CANCEL_GAP = 11.dp
+
+/** The cancel X in the light appearance: dark grey on the light fill. */
+private val SEARCH_CANCEL_X_LIGHT = Color(0xFF3C3C43)
+
+/** Divider inset for the result rows: gutter + artwork + gap, so the rule starts under the text (20 + 56 + 12). */
+private val SEARCH_ROW_DIVIDER_INSET = SEARCH_GUTTER + 56.dp + 12.dp
+
+/**
+ * The result-row divider in the light appearance: Apple's separator
+ * #C6C6C8. The theme's outline is a grouped-background edge in light
+ * (#E5E5EA, 1.3:1 on white), so a 0.5 pt rule in it is invisible; the
+ * separator reads as the hairline it is. The dark value stays the
+ * theme's outline (#2C2C2E), exactly what the dividers already painted.
+ */
+private val SEARCH_DIVIDER_LIGHT = Color(0xFFC6C6C8)
+
+/** The result-row divider: the system separator in light, the theme's outline in dark. */
+@Composable
+private fun searchDividerColor(): Color =
+    if (isSystemInDarkTheme()) MaterialTheme.colorScheme.outline else SEARCH_DIVIDER_LIGHT
 
 /**
  * The iOS Search tab: a large title, a pill search field, and a two-column
  * grid of the browse catalogue's mood and genre cards, with the same
- * suggestions, typeahead, recents and grouped results the shared search page
+ * suggestions, typeahead and grouped results the shared search page
  * shows once something is typed.
  *
  * This replaces the shared search page on iOS only; Android and desktop keep
@@ -118,10 +151,10 @@ private val SEARCH_SONG_DIVIDER_INSET = SEARCH_GUTTER + 48.dp + 14.dp
  * the top row for every tab, so it sits beside this page's title as it does
  * on the other tabs.
  *
- * The large title stays fixed above the list, as the search field does on
- * the shared page — it does not collapse on scroll the way the system one
- * does. Collapsing it is a follow-up, not a behaviour change to smuggle in
- * with the restyle.
+ * The large title stays fixed above the list on the landing page. Once a
+ * search is active the title is gone and the field is pinned at the top on
+ * its own, as the reference results screen shows it; the title comes back
+ * with the landing page when the query is cleared.
  */
 @Composable
 fun IosAppleMusicSearch(
@@ -181,11 +214,11 @@ fun IosAppleMusicSearch(
     /** Files on the device are a running order to play through, not a station seed. */
     onLibrarySongClick: (List<Song>, Int) -> Unit = onSongClick,
     /**
-     * The main catalogue / Library / Addons switcher, full width at the head
-     * of the page. Up only while the field is empty: once something is typed
-     * the page is about the results, and the switcher would just push them down.
+     * Switching the search source, by index (0, 1, 2). The pill row under
+     * the field calls it; the app owns the source state and re-runs the
+     * query for the new source, so this page stays presentation-only.
      */
-    sourceSwitcher: (@Composable () -> Unit)? = null,
+    onSourceChange: (Int) -> Unit = {},
     /** The browse catalogue's mood and genre sections, as the Explore tab loads them at startup. */
     explore: UiState<List<MoodGenreSection>>,
     /** A genre card opens the same category page the Explore tab opens for it. */
@@ -207,8 +240,7 @@ fun IosAppleMusicSearch(
         }
     }
     // Search keeps one list state while its contents change. Reset it for each
-    // new request so choosing a recent search cannot inherit the history's
-    // previous scroll position (or a previous result page's position).
+    // new request so it cannot inherit the previous scroll position.
     LaunchedEffect(scrollResetTrigger) {
         if (scrollResetTrigger > 0) listState.scrollToItem(0)
     }
@@ -221,6 +253,27 @@ fun IosAppleMusicSearch(
     // appear as a dropdown beneath the text completions rather than floating
     // after the search has committed.
     val showTypeahead = typeaheadResults.isNotEmpty() && suggesting
+    // The results screen has no large title: the field is pinned at the top,
+    // as the reference results screen shows it. The title — and the mic and
+    // recognition actions, which belong to the landing field — come back only
+    // once the query is empty and there is nothing to show for it. A query
+    // counts as active from its first character, so typing after a search
+    // never brings the title back mid-edit.
+    val committedResults = when {
+        searchingAddons -> addonResults != null
+        searchingLibrary -> libraryResults != null
+        else -> results != null
+    }
+    val showingResults = !suggesting && committedResults
+    val searchActive = query.isNotEmpty() || results != null || addonResults != null || libraryResults != null
+    val searchScope = if (searchingAddons) {
+        stringResource(Res.string.search_scope_addons)
+    } else if (searchingLibrary) {
+        stringResource(Res.string.search_scope_library)
+    } else {
+        stringResource(Res.string.search_scope_youtube)
+    }
+    val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
     LaunchedEffect(listState, results, loadingMore, searchingLibrary, searchingAddons) {
         if (results !is UiState.Success || searchingLibrary || searchingAddons) return@LaunchedEffect
         snapshotFlow {
@@ -231,62 +284,130 @@ fun IosAppleMusicSearch(
         }
     }
     Column(modifier = modifier.fillMaxSize()) {
-        // Title, field and filter tabs stay fixed at the top, outside the
-        // scrolling list, so they're always reachable rather than scrolling
-        // away with the results or recent searches beneath them. Opaque,
-        // like the platform's large-title header: the colour wash behind
-        // the pages would otherwise show through behind the title, the
-        // field and the filter tabs as a muddy bleed.
+        // The header stays fixed at the top, outside the scrolling list, so
+        // it's always reachable rather than scrolling away with the results
+        // or the grid beneath it. Opaque, like the platform's
+        // large-title header: the colour wash behind the pages would
+        // otherwise show through behind the title, the field and the filter
+        // tabs as a muddy bleed. On the results screen the large title is
+        // gone — the field is pinned at the top on its own — and it comes
+        // back with the landing page.
         Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
-            Text(
-                text = stringResource(Res.string.search),
-                style = MaterialTheme.typography.displayLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.padding(
-                    start = SEARCH_GUTTER,
-                    end = SEARCH_GUTTER,
-                    top = 8.dp,
-                    bottom = 14.dp,
-                ),
-            )
-            SearchField(
-                query = query,
-                onQueryChange = onQueryChange,
-                onSubmit = onSubmit,
-                focusRequester = focusRequester,
-                placeholder = if (searchingLibrary) {
-                    stringResource(Res.string.search_library_hint)
-                } else if (searchingAddons) {
-                    stringResource(Res.string.search_addons_hint)
-                } else {
-                    stringResource(Res.string.search_field_placeholder)
-                },
-                modifier = Modifier.padding(start = SEARCH_GUTTER, end = SEARCH_GUTTER, bottom = 4.dp),
-                shape = RoundedCornerShape(percent = 50),
-                trailing = {
-                    VoiceSearchButton(
-                        onPartial = onQueryChange,
-                        onResult = { onQueryChange(it); onSubmit() },
-                    )
-                    IconButton(onClick = onRecognize) {
+            if (!searchActive) {
+                Text(
+                    text = stringResource(Res.string.search),
+                    style = MaterialTheme.typography.displayLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    // Measured against the reference landing: the title glyphs
+                    // sit 5 pt lower here than there (72 vs 77 pt), and the
+                    // field 9 pt lower (116 vs 125 pt) — the 34 pt Bold size
+                    // already matches, so this is position only: 5 pt off the
+                    // top, 3 pt off the gap under the title.
+                    modifier = Modifier.padding(
+                        start = SEARCH_GUTTER,
+                        end = SEARCH_GUTTER,
+                        top = 3.dp,
+                        bottom = 11.dp,
+                    ),
+                )
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        start = SEARCH_GUTTER,
+                        end = SEARCH_GUTTER,
+                        // 8 pt below the status-bar inset, as the reference
+                        // results field sits; the landing field keeps the
+                        // title above it, so it needs no top padding.
+                        top = if (searchActive) 8.dp else 0.dp,
+                        // 10 pt under the field plus the pills' own 6 pt
+                        // vertical padding is the reference 16 pt gap to
+                        // the pill row; the landing field keeps its 4 pt.
+                        bottom = if (searchActive) 10.dp else 4.dp,
+                    ),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SearchField(
+                    query = query,
+                    onQueryChange = onQueryChange,
+                    onSubmit = onSubmit,
+                    focusRequester = focusRequester,
+                    placeholder = if (searchingLibrary) {
+                        stringResource(Res.string.search_library_hint)
+                    } else if (searchingAddons) {
+                        stringResource(Res.string.search_addons_hint)
+                    } else {
+                        stringResource(Res.string.search_field_placeholder)
+                    },
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(percent = 50),
+                    height = SEARCH_FIELD_HEIGHT,
+                    containerColor = if (light) SEARCH_FIELD_FILL_LIGHT else SEARCH_FIELD_FILL_DARK,
+                    scopeText = if (showingResults) searchScope else null,
+                    // One trailing slot, drawn only on the landing field:
+                    // the mic and recognition actions belong there, and
+                    // the results field has neither.
+                    trailing = {
+                        if (!searchActive) {
+                            VoiceSearchButton(
+                                onPartial = onQueryChange,
+                                onResult = { onQueryChange(it); onSubmit() },
+                            )
+                            IconButton(onClick = onRecognize) {
+                                Icon(
+                                    RecognitionIcon,
+                                    contentDescription = stringResource(Res.string.recognize_title),
+                                    tint = searchSecondaryLabel(),
+                                )
+                            }
+                        }
+                    },
+                )
+                if (searchActive) {
+                    Spacer(Modifier.width(SEARCH_CANCEL_GAP))
+                    // The separate circular cancel control, as the reference
+                    // results screen shows it: the field's height, the
+                    // field's own fill, and a 17 pt X. Clearing the query
+                    // also clears the results (see the app's onQueryChange),
+                    // so this returns to the landing page; it is not the
+                    // in-field clear, which keeps the field focused for the
+                    // next query.
+                    Box(
+                        modifier = Modifier
+                            .size(SEARCH_CANCEL_SIZE)
+                            .clip(CircleShape)
+                            .background(if (light) SEARCH_FIELD_FILL_LIGHT else SEARCH_FIELD_FILL_DARK)
+                            .clickable {
+                                onQueryChange("")
+                                focusManager.clearFocus()
+                                keyboardController?.hide()
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
                         Icon(
-                            RecognitionIcon,
-                            contentDescription = stringResource(Res.string.recognize_title),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            Icons.Rounded.Close,
+                            contentDescription = stringResource(Res.string.cancel),
+                            tint = if (light) SEARCH_CANCEL_X_LIGHT else Color.White,
+                            modifier = Modifier.size(17.dp),
                         )
                     }
-                },
-            )
-            if (sourceSwitcher != null) {
-                AnimatedVisibility(
-                    visible = query.isEmpty(),
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically(),
-                ) {
-                    Box(Modifier.padding(start = SEARCH_GUTTER, end = SEARCH_GUTTER, bottom = 4.dp)) {
-                        sourceSwitcher()
-                    }
                 }
+            }
+            // The source pills sit directly under the field in both states:
+            // on the landing, where the source has to be chosen before
+            // anything is typed, and on results, as the reference row does.
+            // They hide only while the suggestions are up, as the filter
+            // pills do — nothing below the field is worth showing then.
+            if (!suggesting) {
+                SearchSourcePills(
+                    selectedSource = when {
+                        searchingAddons -> 2
+                        searchingLibrary -> 1
+                        else -> 0
+                    },
+                    onSourceChange = onSourceChange,
+                )
             }
             // The filters only mean something once there is a result set to narrow;
             // they stay up for an empty or failed search too, or picking a filter
@@ -336,30 +457,18 @@ fun IosAppleMusicSearch(
                             onBrowseClick = { item ->
                                 onBrowseClick(item)
                             },
-                            currentSong = currentSong,
-                            isPlaying = isPlaying,
                         )
                     }
                 }
                 results == null -> {
-                    // The landing state: recent searches first when there are
-                    // any, then the genre grid — the grid is the page when
-                    // there is no history to show, not an empty-state message.
-                    if (history.isNotEmpty()) {
-                        recentSearches(
-                            history = history,
-                            currentSong = currentSong,
-                            isPlaying = isPlaying,
-                            onClick = onHistoryClick,
-                            onSongLongPress = onSongLongPress,
-                            onRemove = onHistoryRemove,
-                            onClear = onHistoryClear,
-                            onSongSwipe = onSongSwipe,
-                        )
-                    }
+                    // The landing state is the genre grid alone: the
+                    // reference landing shows no recent searches, so the
+                    // grid is the page, not an empty-state message — and
+                    // with nothing above it, an empty catalogue is an
+                    // empty state rather than a blank page.
                     searchGenreGrid(
                         explore = explore,
-                        showEmptyMessage = history.isEmpty(),
+                        showEmptyMessage = true,
                         onMoodClick = onMoodClick,
                         onRetryExplore = onRetryExplore,
                     )
@@ -429,6 +538,7 @@ fun IosAppleMusicSearch(
                                     isCurrent = isCurrentRow(row.song),
                                     isPlaying = isPlaying && isCurrentRow(row.song),
                                     searchPlayingStyle = true,
+                                    searchResultStyle = true,
                                     activeTint = PlayingAccent,
                                 )
                                 is SearchResult.Browse -> BrowseRow(
@@ -439,9 +549,9 @@ fun IosAppleMusicSearch(
                             }
                             if (index < section.rows.lastIndex) {
                                 HorizontalDivider(
-                                    modifier = Modifier.padding(start = SEARCH_SONG_DIVIDER_INSET),
+                                    modifier = Modifier.padding(start = SEARCH_ROW_DIVIDER_INSET),
                                     thickness = 0.5.dp,
-                                    color = MaterialTheme.colorScheme.outline,
+                                    color = searchDividerColor(),
                                 )
                             }
                         }
@@ -565,7 +675,7 @@ private fun SearchGenreCard(
         modifier
             .aspectRatio(SEARCH_CARD_ASPECT)
             .clip(SEARCH_CARD_SHAPE)
-            .background(lerp(SEARCH_CARD_GROUND, tint, .55f))
+            .background(lerp(searchCardGround(), tint, .80f))
             .clickable(role = Role.Button, onClick = onClick),
     ) {
         item.thumbnailUrl?.let { url ->
@@ -577,17 +687,23 @@ private fun SearchGenreCard(
             )
             // The colour wash over the artwork: the card reads as one tinted
             // image rather than a photo with a coloured frame around it.
-            Box(Modifier.fillMaxSize().background(tint.copy(alpha = .38f)))
+            // The wash is the tint at just over half strength — the
+            // reference cards read as duotones, the colour doing the work
+            // and the photo supplying the light and shade, so a faint wash
+            // leaves a grey photo with a coloured frame.
+            Box(Modifier.fillMaxSize().background(tint.copy(alpha = .55f)))
         }
-        // The scrim is only under the label's half, so the artwork above it
-        // keeps its own brightness.
+        // The scrim is only under the label's bottom strip, so the artwork
+        // above it keeps its own brightness. It is a light one: the wash
+        // already darkens bright photos, and the old half-strength scrim
+        // put a dark band across the bottom of every card.
         Box(
             Modifier
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        0.45f to Color.Transparent,
-                        1f to Color.Black.copy(alpha = .55f),
+                        0.60f to Color.Transparent,
+                        1f to Color.Black.copy(alpha = .38f),
                     ),
                 ),
         )
@@ -608,13 +724,15 @@ private fun SearchGenreCard(
 }
 
 /**
- * The category's own stripe colour pulled toward a mid grey, so neon and
- * near-black hues alike land as usable card washes — the same pull the
- * Explore tab's tiles use, so the two grids stay in one family.
+ * The category's own stripe colour, barely pulled toward a mid grey, so
+ * neon and near-black hues alike land as usable card washes without
+ * losing their hue — the reference cards read as their own colour, not
+ * as a greyed version of it. The old 45% pull is what washed the grid
+ * out; 15% keeps the colour while still taming the extremes.
  */
 private fun searchCardTint(item: MoodGenre): Color {
     val base = item.stripeColor?.let { Color(it.toInt()) } ?: fallbackSearchCardColor(item.title)
-    fun lift(c: Float) = (c + (170f / 255f - c) * .45f).coerceIn(40f / 255f, 220f / 255f)
+    fun lift(c: Float) = (c + (170f / 255f - c) * .15f).coerceIn(20f / 255f, 235f / 255f)
     return Color(lift(base.red), lift(base.green), lift(base.blue))
 }
 
@@ -630,16 +748,26 @@ private fun fallbackSearchCardColor(title: String): Color = when ((title.hashCod
     else -> Color(0xFF86B890)
 }
 
-/** The dark ground the tint is washed over. */
-private val SEARCH_CARD_GROUND = Color(0xFF121214)
+/**
+ * The ground the tint is washed over, per appearance: near-black in dark
+ * mode, white in light mode, so a card without artwork reads as its tint
+ * in both — the old single dark ground made every light-mode card dark.
+ */
+private val SEARCH_CARD_GROUND_DARK = Color(0xFF121214)
+private val SEARCH_CARD_GROUND_LIGHT = Color.White
+
+/** The card ground for the current appearance. */
+@Composable
+private fun searchCardGround(): Color =
+    if (isSystemInDarkTheme()) SEARCH_CARD_GROUND_DARK else SEARCH_CARD_GROUND_LIGHT
 
 /** Gap between genre cards, in both directions. */
 private val SEARCH_GRID_SPACING = 12.dp
 
-private val SEARCH_CARD_SHAPE = RoundedCornerShape(12.dp)
+private val SEARCH_CARD_SHAPE = RoundedCornerShape(13.dp)
 
-/** Width over height, pitched from the reference layout's two-column cards. */
-private const val SEARCH_CARD_ASPECT = 1.6f
+/** Width over height, measured from the reference cards: 193 pt wide, 109 pt tall. */
+private const val SEARCH_CARD_ASPECT = 1.77f
 
 /**
  * The Library source's page: the Local Music folder's tracks that match, as
@@ -661,9 +789,9 @@ private fun LazyListScope.librarySearchResults(
     onSongSwipe: (Song) -> Unit,
 ) {
     when (results) {
-        null -> if (addons && query.isEmpty() && addonHistory.isNotEmpty()) {
-            recentAddonSearches(addonHistory, onAddonHistoryClick, onAddonHistoryRemove, onAddonHistoryClear)
-        } else item(key = "library:empty") {
+        // No recents on the landing: the reference shows none, so an empty
+        // field is the empty message, not a history list.
+        null -> item(key = "library:empty") {
             MessageState(
                 stringResource(if (addons) Res.string.search_addons_empty else Res.string.search_library_empty),
             )
@@ -692,14 +820,15 @@ private fun LazyListScope.librarySearchResults(
                     isCurrent = isCurrentRow(song),
                     isPlaying = isPlaying && isCurrentRow(song),
                     searchPlayingStyle = true,
+                    searchResultStyle = true,
                     activeTint = PlayingAccent,
                     showSourceQuality = addons,
                 )
                 if (index < tracks.lastIndex) {
                     HorizontalDivider(
-                        modifier = Modifier.padding(start = SEARCH_SONG_DIVIDER_INSET),
+                        modifier = Modifier.padding(start = SEARCH_ROW_DIVIDER_INSET),
                         thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outline,
+                        color = searchDividerColor(),
                     )
                 }
             }
@@ -749,7 +878,7 @@ private fun TopResultCard(
                 Text(
                     text = song.artist,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = searchSecondaryLabel(),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -837,7 +966,7 @@ private fun SuggestionRow(
         Icon(
             Icons.Rounded.Search,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = searchSecondaryLabel(),
             modifier = Modifier.size(22.dp),
         )
         Spacer(Modifier.width(16.dp))
@@ -865,7 +994,7 @@ private fun SuggestionRow(
                 Icon(
                     Icons.Rounded.NorthWest,
                     contentDescription = stringResource(Res.string.recent_search_edit, term),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = searchSecondaryLabel(),
                     modifier = Modifier.size(18.dp),
                 )
             }
@@ -888,18 +1017,13 @@ private fun LazyListScope.searchTypeaheadDropdown(
     onSongClick: (Song) -> Unit,
     onSongLongPress: ((Song) -> Unit)?,
     onBrowseClick: (BrowseItem) -> Unit,
-    currentSong: Song?,
-    isPlaying: Boolean,
 ) {
-    val isCurrentRow = playingRowMatcher(
-        typeaheadResults.mapNotNull { (it as? SearchResult.Track)?.song ?: (it as? SearchResult.TopTrack)?.song },
-        currentSong,
-    )
+
     item(key = "typeahead:divider") {
         HorizontalDivider(
             modifier = Modifier.padding(start = SEARCH_GUTTER, end = SEARCH_GUTTER),
             thickness = 0.5.dp,
-            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+            color = searchDividerColor().copy(alpha = 0.4f),
         )
     }
     items(typeaheadResults, key = { result ->
@@ -914,8 +1038,6 @@ private fun LazyListScope.searchTypeaheadDropdown(
                 song = result.song,
                 onClick = { onSongClick(result.song) },
                 onLongPress = onSongLongPress?.let { { it(result.song) } },
-                isCurrent = isCurrentRow(result.song),
-                isPlaying = isPlaying && isCurrentRow(result.song),
             )
             is SearchResult.Browse -> BrowseRow(
                 item = result.item,
@@ -926,59 +1048,58 @@ private fun LazyListScope.searchTypeaheadDropdown(
                 song = result.song,
                 onClick = { onSongClick(result.song) },
                 onLongPress = onSongLongPress?.let { { it(result.song) } },
-                isCurrent = isCurrentRow(result.song),
-                isPlaying = isPlaying && isCurrentRow(result.song),
             )
         }
     }
 }
 
 /**
- * A single media row inside the typeahead dropdown: 52dp cover art, title,
- * and artist/album subtitle. Tap plays the track; long-press opens the menu.
+ * A single media row inside the typeahead dropdown: 56 pt cover art, a
+ * 17 pt title, and a 15 pt subtitle in the same "Quality · Artist" form
+ * as the result rows. Tap plays the track; long-press opens the menu. It
+ * carries no current-track mark: the dropdown is typed into, not played
+ * from, and the player shows what is playing.
  */
 @Composable
 private fun TypeaheadSongRow(
     song: Song,
     onClick: () -> Unit,
     onLongPress: (() -> Unit)? = null,
-    isCurrent: Boolean = false,
-    isPlaying: Boolean = false,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress)
-            .padding(horizontal = SEARCH_GUTTER, vertical = 4.dp),
+            .padding(horizontal = SEARCH_GUTTER, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(48.dp)) {
-            AsyncImage(
-                model = song.artworkAt(ROW_ART_PX),
-                contentDescription = null,
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .thumbnailBorder(RoundedCornerShape(8.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
-            )
-            if (isCurrent && isPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))
-        }
-        Spacer(Modifier.width(14.dp))
+        AsyncImage(
+            model = song.artworkAt(ROW_ART_PX),
+            contentDescription = null,
+            modifier = Modifier
+                .size(56.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .thumbnailBorder(RoundedCornerShape(8.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+        )
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 text = song.title,
-                style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp),
-                color = if (isCurrent) PlayingAccent else MaterialTheme.colorScheme.onBackground,
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp),
+                color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(2.dp))
             Text(
-                text = listOfNotNull(song.artist).joinToString(" · "),
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = listOfNotNull(
+                    song.sourceQualityBadge()?.tierLabel(),
+                    song.artist.takeIf { it.isNotBlank() },
+                ).joinToString(" · "),
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+                color = searchSecondaryLabel(),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -987,213 +1108,13 @@ private fun TypeaheadSongRow(
 }
 
 /**
- * What was searched for before, shown in place of the results while the field
- * is empty — the same spot the reference player puts it, and the reason the
- * blank search page isn't just a grid any more.
+ * One album, artist or playlist hit: 56 pt artwork — circular for an
+ * artist — a 17 pt title, a 15 pt subtitle in the form the server already
+ * sends ("Album · Artist", "Playlist · Curator", "Artist"), and the
+ * disclosure chevron the reference rows show for anything that opens a
+ * page rather than playing. Songs keep the horizontal more button instead;
+ * see the shared row.
  */
-private fun LazyListScope.recentSearches(
-    history: List<SearchHistoryEntity>,
-    currentSong: Song?,
-    isPlaying: Boolean,
-    onClick: (SearchHistoryEntity) -> Unit,
-    onSongLongPress: (Song) -> Unit,
-    onRemove: (String) -> Unit,
-    onClear: () -> Unit,
-    onSongSwipe: (Song) -> Unit,
-) {
-    item(key = "recent:header") {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = SEARCH_GUTTER, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(Res.string.recent_searches),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = stringResource(Res.string.clear),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(percent = 50))
-                    .clickable(onClick = onClear)
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
-            )
-        }
-    }
-    items(history, key = { "recent:${it.id}" }) { entity ->
-        // A recent track gets the same menu and swipe as a result row, so it can
-        // be queued without interrupting what's playing. The ids an old build
-        // saved as raw queries ("q:…") have no track behind them.
-        val song = entity.toSong()
-        RecentSearchEntityRow(
-            entity = entity,
-            isCurrent = entity.entityType == EntityType.TRACK && entity.id == currentSong?.videoId,
-            isPlaying = isPlaying,
-            onClick = { onClick(entity) },
-            onLongPress = song?.let { { onSongLongPress(it) } },
-            onRemove = { onRemove(entity.id) },
-            onSwipeToQueue = song?.let { { onSongSwipe(it) } },
-        )
-    }
-}
-
-/** The Addons tab's recents: just the words that were searched, no song behind them. */
-private fun LazyListScope.recentAddonSearches(
-    history: List<String>,
-    onClick: (String) -> Unit,
-    onRemove: (String) -> Unit,
-    onClear: () -> Unit,
-) {
-    item(key = "addon-recent:header") {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = SEARCH_GUTTER, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(Res.string.recent_searches),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = stringResource(Res.string.clear),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(percent = 50))
-                    .clickable(onClick = onClear)
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
-            )
-        }
-    }
-    items(history, key = { "addon-recent:$it" }) { term ->
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(onClick = { onClick(term) })
-                .padding(start = SEARCH_GUTTER, end = 8.dp, top = 6.dp, bottom = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                Icons.Rounded.History,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(22.dp),
-            )
-            Spacer(Modifier.width(16.dp))
-            Text(
-                text = term,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = { onRemove(term) }),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.Rounded.Close,
-                    contentDescription = stringResource(Res.string.recent_search_remove, term),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-        }
-    }
-}
-
-/**
- * Entity row: square thumbnail, bold title, subtitle with type, and a
- * removal button. Tapping navigates to the entity or plays it directly;
- * holding a track opens its menu.
- */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun RecentSearchEntityRow(
-    entity: SearchHistoryEntity,
-    isCurrent: Boolean,
-    isPlaying: Boolean,
-    onClick: () -> Unit,
-    onLongPress: (() -> Unit)?,
-    onRemove: () -> Unit,
-    onSwipeToQueue: (() -> Unit)? = null,
-) {
-    SwipeToQueueBox(
-        onSwipeToQueue = onSwipeToQueue,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
-                .contextClick(onLongPress)
-                .padding(start = SEARCH_GUTTER, end = 8.dp, top = 4.dp, bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.size(48.dp)) {
-                AsyncImage(
-                    model = entity.artworkUrl,
-                    contentDescription = null,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .thumbnailBorder(RoundedCornerShape(8.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
-                )
-                if (isCurrent && isPlaying) {
-                    SearchPlayingBars(Modifier.align(Alignment.Center))
-                }
-            }
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = entity.title,
-                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp),
-                    color = if (isCurrent) PlayingAccent else MaterialTheme.colorScheme.onBackground,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = entity.subtitle.ifBlank { entity.entityType.name.lowercase().replaceFirstChar { it.uppercase() } },
-                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onRemove),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.Rounded.Close,
-                    contentDescription = stringResource(Res.string.recent_search_remove, entity.title),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-        }
-    }
-}
-
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun BrowseRow(item: BrowseItem, onClick: () -> Unit, onLongPress: (() -> Unit)? = null) {
@@ -1202,14 +1123,14 @@ private fun BrowseRow(item: BrowseItem, onClick: () -> Unit, onLongPress: (() ->
             .fillMaxWidth()
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onLongPress)
-            .padding(horizontal = SEARCH_GUTTER, vertical = 4.dp),
+            .padding(horizontal = SEARCH_GUTTER, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         AsyncImage(
             model = item.thumbnailUrl.artworkAt(ROW_ART_PX),
             contentDescription = null,
             modifier = Modifier
-                .size(48.dp)
+                .size(56.dp)
                 .clip(
                     if (item.type == BrowseType.ARTIST) CircleShape
                     else RoundedCornerShape(8.dp),
@@ -1220,23 +1141,31 @@ private fun BrowseRow(item: BrowseItem, onClick: () -> Unit, onLongPress: (() ->
                 )
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         )
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
                 text = item.title,
-                style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp),
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp),
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            Spacer(Modifier.height(2.dp))
             Text(
                 text = item.subtitle.ifBlank { item.type.name.lowercase().replaceFirstChar { it.uppercase() } },
-                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp),
+                color = searchSecondaryLabel(),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        Spacer(Modifier.width(12.dp))
+        Icon(
+            imageVector = LayaIcons.ChevronRight,
+            contentDescription = null,
+            tint = searchSecondaryLabel(),
+            modifier = Modifier.size(16.dp),
+        )
     }
 }
 
@@ -1290,6 +1219,88 @@ private fun SearchFilterTabs(filter: SearchFilter, onFilterChange: (SearchFilter
         }
     }
 }
+
+/**
+ * The search source as a pill row under the field, as the reference
+ * player's scope row: the selected source is a filled capsule, the others
+ * are bare labels — no fill, no border — so the row reads as one choice
+ * among three, not three buttons. It scrolls horizontally so a long
+ * translated label never squeezes the text, and the gutter padding sits
+ * inside the scroll so it scrolls with the pills, as the filter row does.
+ *
+ * Sources are indices, not an enum: the app owns the source state as an
+ * int (0, 1, 2) and this page only renders it. Tapping the
+ * already-selected pill is a no-op, as the segmented control it replaces
+ * was: re-running the search for the current source would reset the
+ * results and scroll for nothing.
+ */
+@Composable
+fun SearchSourcePills(selectedSource: Int, onSourceChange: (Int) -> Unit) {
+    val haptics = rememberHaptics()
+    val selectedFill = searchSourceBlue()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            // Top padding only: the content below supplies the gap under
+            // the pills — the genre grid's 12 dp top inset on the landing,
+            // the filter row's 6 dp top padding on results — so the
+            // pill-to-content gap is that content's own inset, as the
+            // reference's 11 pt field-to-card gap is. A bottom padding here
+            // would stack on top of it and push the grid past it.
+            .padding(start = SEARCH_GUTTER, end = SEARCH_GUTTER, top = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        listOf(
+            Res.string.search_source_youtube,
+            Res.string.library,
+            Res.string.search_source_addons,
+        ).forEachIndexed { index, labelRes ->
+            val selected = index == selectedSource
+            Box(
+                modifier = Modifier
+                    .clip(FILTER_PILL_SHAPE)
+                    .background(if (selected) selectedFill else Color.Transparent)
+                    .clickable(role = Role.Button, onClick = {
+                        if (!selected) {
+                            haptics.play(Haptic.Select)
+                            onSourceChange(index)
+                        }
+                    })
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            ) {
+                Text(
+                    text = stringResource(labelRes),
+                    // 15 pt Semibold, as the reference pill labels are; the
+                    // theme's labelLarge is 14 sp Medium. With its 20 sp
+                    // line height and 8 dp of vertical padding the pill is
+                    // 36 dp tall, as the reference pill measures.
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = if (selected) Color.White
+                    else MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The platform blue for the selected source pill, in both appearances:
+ * #007AFF in light, #0A84FF in dark, chosen off the surface luminance as
+ * the tab bar's blue is — the theme's primary is monochrome and cannot
+ * supply it. White semibold text on it is about 4.0:1 in light and about
+ * 3.6:1 in dark: below 4.5:1, but the label is 15 pt Semibold, so it is
+ * large text and only needs 3:1 — the same treatment as the reference row.
+ */
+@Composable
+private fun searchSourceBlue(): Color =
+    if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) Color(0xFF007AFF)
+    else Color(0xFF0A84FF)
 
 /** A capsule: the reference filter pills are fully rounded, and the 12 dp corner read as a cut, not a curve. */
 private val FILTER_PILL_SHAPE = RoundedCornerShape(percent = 50)

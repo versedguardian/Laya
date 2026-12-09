@@ -30,6 +30,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
@@ -391,6 +392,13 @@ fun SongRow(
     activeTint: Color = MaterialTheme.colorScheme.primary,
     /** Search results use artwork bars instead of the usual current-song icon. */
     searchPlayingStyle: Boolean = false,
+    /**
+     * A row in a search result list: 56 pt artwork, a 17 pt title, a
+     * "Quality · Artist" subtitle with no leading glyph, a horizontal more
+     * button, and no mark on the current track — the player shows what is
+     * playing, not the list.
+     */
+    searchResultStyle: Boolean = false,
     /** True while a Downloads row belongs to the current multi-selection. */
     selected: Boolean = false,
     /**
@@ -422,6 +430,7 @@ fun SongRow(
             isPlaying = isPlaying,
             activeTint = activeTint,
             searchPlayingStyle = searchPlayingStyle,
+            searchResultStyle = searchResultStyle,
             selected = selected,
             showSourceQuality = showSourceQuality,
             trailing = trailing,
@@ -554,6 +563,25 @@ private fun QueueSwipeLabel(playNext: Boolean) {
     }
 }
 
+/**
+ * Apple's secondary label colour for the search surfaces. The theme's
+ * onSurfaceVariant is the right value in the dark appearance (#8E8E93)
+ * but carries the tertiary value (#6E6E73) in the light one, so a
+ * secondary line painted from it reads a step too light against a white
+ * page. The secondary label in the light appearance is #3C3C43
+ * (10.9:1 on white, 9.0:1 on the field fill #E8E8ED); the dark value
+ * stays the theme's, unchanged. The theme itself is the place to fix
+ * this for every screen; until then the search surfaces read it here
+ * so the fix stays inside search. All values are code-only until the
+ * device check: no light-mode reference shot was supplied.
+ */
+private val SEARCH_SECONDARY_LABEL_LIGHT = Color(0xFF3C3C43)
+
+/** The secondary label: the theme's value in the dark appearance, #3C3C43 in the light one. */
+@Composable
+fun searchSecondaryLabel(): Color =
+    if (isSystemInDarkTheme()) MaterialTheme.colorScheme.onSurfaceVariant else SEARCH_SECONDARY_LABEL_LIGHT
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SongRowContent(
@@ -569,18 +597,33 @@ private fun SongRowContent(
     isPlaying: Boolean = false,
     activeTint: Color = MaterialTheme.colorScheme.primary,
     searchPlayingStyle: Boolean = false,
+    searchResultStyle: Boolean = false,
     selected: Boolean = false,
     showSourceQuality: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val metrics = LocalIosContentMetrics.current
+    // Search result rows are the reference rows: 56 pt artwork, so the row
+    // is 76 pt tall with its 10 pt of vertical padding.
+    val artworkSize = if (searchResultStyle) 56.dp else metrics.songArtworkSize
 
+    // Search result rows carry no mark on the current track at all: the
+    // playing track is shown in the player, not in the list, so the tinted
+    // background, the accent title, the playing glyph and the artwork bars
+    // all stay off there.
+    val markCurrent = isCurrent && !searchResultStyle
+    val markPlaying = isPlaying && !searchResultStyle
+    // Search result rows read the secondary label, not the theme's
+    // onSurfaceVariant: see [searchSecondaryLabel]. Other lists keep the
+    // subtitleColor they were given, including the artwork-tinted pages
+    // that pass their own.
+    val rowSubtitleColor = if (searchResultStyle) searchSecondaryLabel() else subtitleColor
     val titleColor by animateColorAsState(
-        targetValue = if (isCurrent) activeTint else MaterialTheme.colorScheme.onBackground,
+        targetValue = if (markCurrent) activeTint else MaterialTheme.colorScheme.onBackground,
         label = "song row title",
     )
     val activeBackground by animateColorAsState(
-        targetValue = if (isCurrent || selected) activeTint.copy(alpha = 0.14f) else Color.Transparent,
+        targetValue = if (markCurrent || selected) activeTint.copy(alpha = 0.14f) else Color.Transparent,
         label = "song row background",
     )
     // A Spotify track still being matched to a YouTube Music song, or one that
@@ -594,7 +637,7 @@ private fun SongRowContent(
             .background(activeBackground)
             .longPressMenuClickable(onClick = onClick, onLongClick = onLongPress)
             .contextClick(onMore ?: onLongPress)
-            .padding(horizontal = metrics.contentGutter, vertical = 4.dp),
+            .padding(horizontal = metrics.contentGutter, vertical = if (searchResultStyle) 10.dp else 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (trackNumber != null) {
@@ -602,12 +645,12 @@ private fun SongRowContent(
             // [TRACK_NUMBER_WIDTH]). Same height as the artwork, so rows stay
             // level.
             Box(
-                Modifier.width(TRACK_NUMBER_WIDTH).height(metrics.songArtworkSize),
+                Modifier.width(TRACK_NUMBER_WIDTH).height(artworkSize),
                 contentAlignment = Alignment.Center,
             ) {
-                if (searchPlayingStyle && isCurrent && isPlaying) {
+                if (searchPlayingStyle && markCurrent && markPlaying) {
                     SearchPlayingBars()
-                } else if (isCurrent) {
+                } else if (markCurrent) {
                     Icon(
                         imageVector = if (isPlaying) Icons.Rounded.GraphicEq else Icons.Rounded.PlayArrow,
                         contentDescription = stringResource(Res.string.now_playing),
@@ -621,13 +664,13 @@ private fun SongRowContent(
                         // the shared theme's bodyLarge is already 16 sp, so
                         // this changes nothing on Android.
                         style = MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp),
-                        color = subtitleColor,
+                        color = rowSubtitleColor,
                         maxLines = 1,
                     )
                 }
             }
         } else {
-            Box(Modifier.size(metrics.songArtworkSize)) {
+            Box(Modifier.size(artworkSize)) {
                 AsyncImage(
                     model = com.music.laya.ui.player.rememberRemoteArtworkUrl(song)?.artworkAt(ROW_ART_PX),
                     contentDescription = null,
@@ -637,7 +680,7 @@ private fun SongRowContent(
                         .thumbnailBorder(RoundedCornerShape(8.dp))
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 )
-                if (searchPlayingStyle && isCurrent && isPlaying) {
+                if (searchPlayingStyle && markCurrent && markPlaying) {
                     SearchPlayingBars(Modifier.align(Alignment.Center))
                 }
             }
@@ -649,39 +692,52 @@ private fun SongRowContent(
         Column(Modifier.weight(1f)) {
             ExplicitSongTitle(
                 song = song,
-                // Callout 16, measured from the reference Songs list. The
-                // shared theme's titleMedium is already 16 sp, so this
-                // changes nothing on Android; it takes iOS from 17 sp down.
-                style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp),
+                // 17 pt, as the reference row title is; the theme's
+                // titleMedium is already 17 sp, so this changes nothing
+                // on Android; it takes iOS from 16 sp up.
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp),
                 color = titleColor,
+                badgeAfterTitle = searchResultStyle,
             )
             Spacer(Modifier.height(2.dp))
-            val subtitle = listOfNotNull(
-                song.artist.takeIf { it.isNotBlank() },
-                song.downloadFormat,
-            ).joinToString(" · ")
-            val quality = if (showSourceQuality) song.sourceQualityBadge() else null
+            // The reference subtitle is "Quality · Artist" in plain text:
+            // the tier the source offered, then the artist, with no glyph
+            // in front of it. The tier only exists where the source offered
+            // one, so a row without one is the artist alone — and the
+            // download format is not part of a result subtitle at all.
+            val subtitle = if (searchResultStyle) {
+                listOfNotNull(
+                    song.sourceQualityBadge()?.tierLabel(),
+                    song.artist.takeIf { it.isNotBlank() },
+                ).joinToString(" · ")
+            } else {
+                listOfNotNull(
+                    song.artist.takeIf { it.isNotBlank() },
+                    song.downloadFormat,
+                ).joinToString(" · ")
+            }
+            val quality = if (showSourceQuality && !searchResultStyle) song.sourceQualityBadge() else null
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (quality != null) {
                     SourceQualityBadge(
                         quality = quality,
-                        color = subtitleColor,
+                        color = rowSubtitleColor,
                         style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
                     )
                 }
                 Text(
                     text = if (quality != null && subtitle.isNotEmpty()) " · $subtitle" else subtitle,
-                    // 14 pt, measured from the reference Songs list. The
-                    // shared theme's bodyMedium is already 14 sp, so this
-                    // changes nothing on Android; it takes iOS from 15 sp down.
-                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
-                    color = subtitleColor,
+                    // 15 pt, as the reference subtitle is; the theme's
+                    // bodyMedium is already 15 sp, so this changes nothing
+                    // on Android; it takes iOS from 14 sp up.
+                    style = MaterialTheme.typography.bodyMedium.copy(fontSize = if (searchResultStyle) 15.sp else 14.sp),
+                    color = rowSubtitleColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
         }
-        if (downloadedTint != null) {
+        if (downloadedTint != null && !searchResultStyle) {
             DownloadedBadge(song.videoId, downloadedTint)
         }
         if (selected) {
@@ -693,7 +749,7 @@ private fun SongRowContent(
                 modifier = Modifier.size(20.dp),
             )
         }
-        if (isCurrent && trackNumber == null && !(searchPlayingStyle && isPlaying)) {
+        if (markCurrent && trackNumber == null && !(searchPlayingStyle && markPlaying)) {
             Spacer(Modifier.width(8.dp))
             Icon(
                 imageVector = if (isPlaying) Icons.Rounded.GraphicEq else Icons.Rounded.PlayArrow,
@@ -707,7 +763,7 @@ private fun SongRowContent(
             CircularProgressIndicator(
                 modifier = Modifier.size(16.dp),
                 strokeWidth = 2.dp,
-                color = subtitleColor,
+                color = rowSubtitleColor,
             )
         } else if (metrics.showSongDuration) {
             // No reference row carries a duration — not in Search, not in
@@ -718,7 +774,7 @@ private fun SongRowContent(
                 Text(
                     text = it,
                     style = MaterialTheme.typography.labelMedium,
-                    color = subtitleColor,
+                    color = rowSubtitleColor,
                 )
             }
         }
@@ -728,7 +784,7 @@ private fun SongRowContent(
         }
         // Same sheet the long-press opens, for anyone who doesn't think to hold.
         if (onMore != null && !matching && !unavailable) {
-            RowMoreButton(onClick = onMore, tint = subtitleColor)
+            RowMoreButton(onClick = onMore, tint = rowSubtitleColor, horizontal = searchResultStyle)
         }
     }
 }
@@ -745,6 +801,8 @@ fun RowMoreButton(
     modifier: Modifier = Modifier,
     tint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     iconSize: Dp = 20.dp,
+    /** Horizontal dots, as a result row shows; the vertical dots stay the default elsewhere. */
+    horizontal: Boolean = false,
 ) {
     Box(
         modifier = modifier
@@ -755,7 +813,7 @@ fun RowMoreButton(
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            Icons.Rounded.MoreVert,
+            if (horizontal) Icons.Rounded.MoreHoriz else Icons.Rounded.MoreVert,
             contentDescription = stringResource(Res.string.more),
             tint = tint,
             modifier = Modifier.size(iconSize),

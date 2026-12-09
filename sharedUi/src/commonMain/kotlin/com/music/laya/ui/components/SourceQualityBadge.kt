@@ -41,6 +41,19 @@ fun Song.sourceQualityBadge(): SourceQuality? = when (sourceQuality?.uppercase()
 }
 
 /**
+ * The tier's plain label, without the glyph: what a row subtitle prints
+ * when the tier leads it ("Lossless · Artist"). The badge below draws
+ * this same label beside its glyph.
+ */
+@Composable
+fun SourceQuality.tierLabel(): String = when (this) {
+    SourceQuality.DOLBY_ATMOS -> "Dolby Atmos"
+    SourceQuality.HI_RES_LOSSLESS -> stringResource(Res.string.hi_res_lossless)
+    SourceQuality.LOSSLESS -> stringResource(Res.string.lossless)
+    SourceQuality.HIGH_QUALITY -> stringResource(Res.string.high_quality)
+}
+
+/**
  * The player's quality glyph and label, at row size: the same lossless wave,
  * Dolby double-D and headphones the badge under the seek bar draws.
  */
@@ -67,12 +80,7 @@ fun SourceQualityBadge(
         }
         Spacer(Modifier.width(4.dp))
         Text(
-            text = when (quality) {
-                SourceQuality.DOLBY_ATMOS -> "Dolby Atmos"
-                SourceQuality.HI_RES_LOSSLESS -> stringResource(Res.string.hi_res_lossless)
-                SourceQuality.LOSSLESS -> stringResource(Res.string.lossless)
-                SourceQuality.HIGH_QUALITY -> stringResource(Res.string.high_quality)
-            },
+            text = quality.tierLabel(),
             style = style,
             color = color,
             maxLines = 1,

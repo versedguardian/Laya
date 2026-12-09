@@ -52,9 +52,15 @@ fun ExplicitSongTitle(
     style: TextStyle,
     color: Color,
     modifier: Modifier = Modifier,
+    /**
+     * The badge after the title, as the reference list rows draw it,
+     * instead of in front of it. The player and the other lists keep the
+     * leading badge.
+     */
+    badgeAfterTitle: Boolean = false,
 ) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
-        if (song.isExplicit == true) {
+        if (song.isExplicit == true && !badgeAfterTitle) {
             ExplicitBadge(color)
             Spacer(Modifier.width(6.dp))
         }
@@ -66,6 +72,10 @@ fun ExplicitSongTitle(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
         )
+        if (song.isExplicit == true && badgeAfterTitle) {
+            Spacer(Modifier.width(6.dp))
+            ExplicitBadge(color)
+        }
         val aiFlagged by AiSongs.flagged.collectAsState()
         if (song.videoId in aiFlagged) {
             Spacer(Modifier.width(6.dp))

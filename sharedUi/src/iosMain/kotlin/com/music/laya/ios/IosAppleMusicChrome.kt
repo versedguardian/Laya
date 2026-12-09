@@ -55,7 +55,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
+
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -68,8 +68,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathBuilder
+import androidx.compose.ui.graphics.vector.PathFillType
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -113,16 +119,33 @@ import org.jetbrains.compose.resources.stringResource
  * appearances. The theme's own accent cannot supply it: the app theme's
  * primary is monochrome, so the blue is the system blue in each appearance,
  * as the reference uses it.
+ *
+ * Dark is #0A96FF rather than the system #0A84FF: measured off the
+ * reference screenshots, the selected glyph's core reads (0-8, 153-158,
+ * 255) and the median selected blue (11-27, 133-153, 217-247), against
+ * (4, 134, 255) for #0A84FF on the same shots. Light stays #007AFF: no
+ * light-appearance reference shot was supplied, so the light value is the
+ * system blue, unverified rather than re-measured.
  */
 @Composable
 private fun appleMusicBlue(): Color =
     if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) Color(0xFF007AFF)
-    else Color(0xFF0A84FF)
+    else Color(0xFF0A96FF)
 
 /**
  * The dark capsule behind the selected tab. A translucent black over the
  * bar's glass, darker than the bar in both appearances — the reference pill
  * reads as a dark capsule, not as a lighter lift.
+ *
+ * Measured, not assumed: both reference shots draw this capsule behind
+ * the selected tab, about 80 pt wide by 54 pt, aligned to the selected
+ * cell and spanning the icon and the label. The gap-row luminance in the
+ * first reference shot reads about 28 across the unselected cells and 7
+ * across the selected cell, a step in a single sample — far sharper than
+ * the blur could smear a background feature, so the capsule is drawn on
+ * the bar. Its darkness against the bar is a black fill near 0.70-0.75,
+ * which the alphas below already match. Do not remove it: the selected
+ * tab is blue icon plus blue label plus this capsule, in the reference.
  *
  * The alphas are set by the contrast they give the blue label on the pill:
  * about 4.9:1 in the dark appearance (blue #0A84FF on the near-black the
@@ -164,8 +187,223 @@ private val CHROME_BOTTOM_OVERHANG = 13.dp
 /** The smallest bottom margin the chrome ever takes, for devices with no home-indicator inset. */
 private val CHROME_BOTTOM_MIN = 8.dp
 
-/** Tab glyph size. The reference Home glyph's ink is 23 by 24 pt. */
+/** Tab glyph size. The reference glyphs' ink is 24 pt tall; see [tabGlyphWidth]. */
 private val TAB_ICON_SIZE = 24.dp
+
+/**
+ * The tab glyphs in the reference's shapes, drawn as vectors. The platform
+ * symbol set has no binding in this codebase, so these are the closest
+ * equivalents, measured off the reference screenshots (ink boxes, in pt,
+ * at the 24 pt box): home 26 wide with a 6.7 pt door notch, grid 20 by
+ * 19.5, broadcast 28 wide with a centre dot and three arcs a side,
+ * library a 19 by 23 stack with a knocked-out note, search a thin-ring
+ * magnifier. The shapes are monochrome — the tint comes from the caller —
+ * so they read identically in both appearances. The exact next step is a
+ * binding to the platform symbols; until then these are approximations,
+ * and the device check is the verdict on them.
+ */
+private val chromeGlyphFill = SolidColor(Color.Black)
+
+/** A rounded-rect subpath, for glyphs built from squares. */
+private fun PathBuilder.roundedRect(x: Float, y: Float, w: Float, h: Float, r: Float) {
+    moveTo(x + r, y)
+    lineTo(x + w - r, y)
+    quadTo(x + w, y, x + w, y + r)
+    lineTo(x + w, y + h - r)
+    quadTo(x + w, y + h, x + w - r, y + h)
+    lineTo(x + r, y + h)
+    quadTo(x, y + h, x, y + h - r)
+    lineTo(x, y + r)
+    quadTo(x, y, x + r, y)
+    close()
+}
+
+/** Solid house silhouette with a 6.5 pt door notch at the bottom centre. */
+private val tabGlyphHome: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "tab_home", defaultWidth = 27.dp, defaultHeight = 24.dp,
+        viewportWidth = 27f, viewportHeight = 24f,
+    ).apply {
+        path(fill = chromeGlyphFill) {
+            moveTo(13.5f, 1.2f)
+            lineTo(25.6f, 10.6f)
+            quadTo(26.3f, 11.2f, 26.3f, 12.0f)
+            lineTo(26.3f, 22.5f)
+            quadTo(26.3f, 23.5f, 25.3f, 23.5f)
+            lineTo(16.75f, 23.5f)
+            lineTo(16.75f, 15.0f)
+            lineTo(10.25f, 15.0f)
+            lineTo(10.25f, 23.5f)
+            lineTo(1.7f, 23.5f)
+            quadTo(0.7f, 23.5f, 0.7f, 22.5f)
+            lineTo(0.7f, 12.0f)
+            quadTo(0.7f, 11.2f, 1.4f, 10.6f)
+            close()
+        }
+    }.build()
+}
+
+/** Four filled rounded squares with thin gaps. */
+private val tabGlyphGrid: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "tab_grid", defaultWidth = 24.dp, defaultHeight = 24.dp,
+        viewportWidth = 24f, viewportHeight = 24f,
+    ).apply {
+        path(fill = chromeGlyphFill) {
+            roundedRect(1.5f, 2.3f, 9.4f, 9.4f, 2.2f)
+            roundedRect(12.1f, 2.3f, 9.4f, 9.4f, 2.2f)
+            roundedRect(1.5f, 12.3f, 9.4f, 9.4f, 2.2f)
+            roundedRect(12.1f, 12.3f, 9.4f, 9.4f, 2.2f)
+        }
+    }.build()
+}
+
+/**
+ * Broadcast: a centre dot with three arcs a side (radii 5.5, 9.5, 13.5,
+ * half-angle 40 degrees), the widths the reference ink measures.
+ */
+private val tabGlyphRadio: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "tab_radio", defaultWidth = 28.dp, defaultHeight = 24.dp,
+        viewportWidth = 28f, viewportHeight = 24f,
+    ).apply {
+        path(fill = chromeGlyphFill) {
+            moveTo(15.5f, 12.0f)
+            arcToRelative(1.5f, 1.5f, 0f, false, true, -3.0f, 0f)
+            arcToRelative(1.5f, 1.5f, 0f, false, true, 3.0f, 0f)
+            close()
+        }
+        path(
+            stroke = chromeGlyphFill, strokeLineWidth = 1.8f,
+            strokeLineCap = StrokeCap.Round,
+        ) {
+            moveTo(9.79f, 8.46f)
+            arcToRelative(5.5f, 5.5f, 0f, false, false, 0f, 7.08f)
+            moveTo(6.72f, 5.89f)
+            arcToRelative(9.5f, 9.5f, 0f, false, false, 0f, 12.22f)
+            moveTo(3.66f, 3.32f)
+            arcToRelative(13.5f, 13.5f, 0f, false, false, 0f, 17.36f)
+            moveTo(18.21f, 8.46f)
+            arcToRelative(5.5f, 5.5f, 0f, false, true, 0f, 7.08f)
+            moveTo(21.28f, 5.89f)
+            arcToRelative(9.5f, 9.5f, 0f, false, true, 0f, 12.22f)
+            moveTo(24.34f, 3.32f)
+            arcToRelative(13.5f, 13.5f, 0f, false, true, 0f, 17.36f)
+        }
+    }.build()
+}
+
+/**
+ * Library stack: a smaller square behind a larger one with a thin seam
+ * between them, and a music note knocked out of the front square. The
+ * note's stem meets its head under an even-odd fill, so the junction
+ * carries a sub-pixel seam; it is invisible at 24 pt and the device check
+ * is the verdict.
+ */
+private val tabGlyphLibrary: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "tab_library", defaultWidth = 24.dp, defaultHeight = 24.dp,
+        viewportWidth = 24f, viewportHeight = 24f,
+    ).apply {
+        path(fill = chromeGlyphFill) {
+            roundedRect(5.0f, 0.5f, 13.7f, 4.5f, 2.0f)
+        }
+        path(fill = chromeGlyphFill, pathFillType = PathFillType.EvenOdd) {
+            roundedRect(2.0f, 6.0f, 19.3f, 17.5f, 2.5f)
+            moveTo(11.7f, 20.2f)
+            arcToRelative(2.0f, 1.6f, 0f, false, true, -4.0f, 0f)
+            arcToRelative(2.0f, 1.6f, 0f, false, true, 4.0f, 0f)
+            close()
+            moveTo(10.0f, 11.5f)
+            lineTo(11.0f, 11.5f)
+            lineTo(11.0f, 18.8f)
+            lineTo(10.0f, 18.8f)
+            close()
+            moveTo(11.0f, 11.5f)
+            lineTo(15.7f, 12.5f)
+            lineTo(15.7f, 17.0f)
+            lineTo(11.0f, 18.0f)
+            close()
+        }
+    }.build()
+}
+
+/** Thin-ring magnifier with a diagonal handle. */
+private val tabGlyphSearch: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "tab_search", defaultWidth = 24.dp, defaultHeight = 24.dp,
+        viewportWidth = 24f, viewportHeight = 24f,
+    ).apply {
+        path(fill = chromeGlyphFill, pathFillType = PathFillType.EvenOdd) {
+            moveTo(18.3f, 10.8f)
+            arcToRelative(8.8f, 8.8f, 0f, false, true, -17.6f, 0f)
+            arcToRelative(8.8f, 8.8f, 0f, false, true, 17.6f, 0f)
+            close()
+            moveTo(16.1f, 10.8f)
+            arcToRelative(6.6f, 6.6f, 0f, false, true, -13.2f, 0f)
+            arcToRelative(6.6f, 6.6f, 0f, false, true, 13.2f, 0f)
+            close()
+        }
+        path(
+            stroke = chromeGlyphFill, strokeLineWidth = 2.4f,
+            strokeLineCap = StrokeCap.Round,
+        ) {
+            moveTo(15.0f, 16.3f)
+            lineTo(21.6f, 22.9f)
+        }
+    }.build()
+}
+
+/**
+ * The glyph for a tab, by label: the reference shapes above, falling back
+ * to the tab's own icon for any label this file does not know, so a future
+ * tab keeps working instead of rendering blank.
+ */
+private fun tabGlyph(tab: BottomTab): ImageVector =
+    when (tab.label) {
+        "Home" -> tabGlyphHome
+        "New" -> tabGlyphGrid
+        "Radio" -> tabGlyphRadio
+        "Library" -> tabGlyphLibrary
+        "Search" -> tabGlyphSearch
+        else -> tab.icon
+    }
+
+/**
+ * The glyph's box width: the reference symbols are not all 24 pt wide —
+ * the home ink measures 26 pt wide and the broadcast ink 28 pt — so those
+ * two draw wider than the square box; the rest are square at
+ * [TAB_ICON_SIZE]. The height is [TAB_ICON_SIZE] for every tab.
+ */
+private fun tabGlyphWidth(tab: BottomTab): Dp =
+    when (tab.label) {
+        "Home" -> 27.dp
+        "Radio" -> 28.dp
+        else -> TAB_ICON_SIZE
+    }
+
+/**
+ * The mini player play glyph: a rounded triangle, wider than the Material
+ * play arrow. Measured ink: shipped 11.0 by 13.3 pt, reference 13.7 by
+ * 15.0 pt at the 26 dp glyph size.
+ */
+private val miniPlayerPlay: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "mini_play", defaultWidth = 24.dp, defaultHeight = 24.dp,
+        viewportWidth = 24f, viewportHeight = 24f,
+    ).apply {
+        path(fill = chromeGlyphFill) {
+            moveTo(6.0f, 6.3f)
+            lineTo(6.0f, 17.7f)
+            quadTo(6.0f, 19.2f, 7.4f, 18.4f)
+            lineTo(17.9f, 13.0f)
+            quadTo(19.3f, 12.0f, 17.9f, 11.0f)
+            lineTo(7.4f, 5.6f)
+            quadTo(6.0f, 4.8f, 6.0f, 6.3f)
+            close()
+        }
+    }.build()
+}
 
 /**
  * The selected tab's capsule, fixed rather than content-hugging. The
@@ -195,16 +433,27 @@ private val CHROME_MINIMISED_CAPSULE_PADDING = 4.dp
  * Mini player row insets. The reference artwork sits about 17 pt in from
  * the pill's left edge and the next glyph about 18 pt from its right edge,
  * which the 40 dp transport slots and the 4 dp gap between them place at a
- * 16 pt start and a 10 pt end padding. Vertical: 30 dp of artwork plus
- * 9 dp above and below is the 48 pt pill.
+ * 16 pt start and a 10 pt end padding. Vertical: the row's content band
+ * is the 40 dp transport slots, and 40 + 4 + 4 is the 48 pt pill. The
+ * 30 dp artwork and the two-line text sit centred in that band, so they
+ * stand 9 pt in from the pill's edges, as the reference measures. The old
+ * 9 dp padding made the pill 40 + 9 + 9 = 58 dp; the shipped pill
+ * measured 56 pt against the reference's 48 pt.
  */
 private val CHROME_MINI_START_PADDING = 16.dp
 private val CHROME_MINI_END_PADDING = 10.dp
-private val CHROME_MINI_VERTICAL_PADDING = 9.dp
+private val CHROME_MINI_VERTICAL_PADDING = 4.dp
 
-/** Mini player title and artist sizes. The reference title is about 13 pt semibold, the artist about 12 pt. */
+/**
+ * Mini player title and artist sizes and leading. The reference title is
+ * about 13 pt semibold, the artist about 12 pt. The leading is explicit
+ * so the two lines total 30 sp, the artwork's height: the text column can
+ * never stretch the 48 pt pill whatever the font's natural leading is.
+ */
 private val CHROME_MINI_TITLE_SIZE = 13.sp
+private val CHROME_MINI_TITLE_LINE_HEIGHT = 16.sp
 private val CHROME_MINI_ARTIST_SIZE = 12.sp
+private val CHROME_MINI_ARTIST_LINE_HEIGHT = 14.sp
 
 /** Gap between the play and next transport slots; the reference centres are 44 pt apart. */
 private val CHROME_TRANSPORT_GAP = 4.dp
@@ -332,12 +581,15 @@ private fun Modifier.chromeGlass(
 /**
  * The mini player title: Footnote-sized semibold, as the reference pill
  * sets it — smaller than the theme's titleMedium, which reads a size too
- * large beside the 30 dp artwork.
+ * large beside the 30 dp artwork. The leading is explicit (see
+ * [CHROME_MINI_TITLE_LINE_HEIGHT]): the theme style carries no leading
+ * of its own, and the title line is part of what sets the pill's height.
  */
 @Composable
 private fun miniPlayerTitleStyle(): TextStyle =
     MaterialTheme.typography.titleMedium.copy(
         fontSize = CHROME_MINI_TITLE_SIZE,
+        lineHeight = CHROME_MINI_TITLE_LINE_HEIGHT,
         fontWeight = FontWeight.SemiBold,
     )
 
@@ -529,10 +781,10 @@ private fun TabCell(
 @Composable
 private fun TabCellContent(tab: BottomTab, tint: Color) {
     Icon(
-        imageVector = tab.icon,
+        imageVector = tabGlyph(tab),
         contentDescription = tab.label,
         tint = tint,
-        modifier = Modifier.size(TAB_ICON_SIZE),
+        modifier = Modifier.size(tabGlyphWidth(tab), TAB_ICON_SIZE),
     )
     Text(
         text = tab.label,
@@ -700,7 +952,10 @@ private fun AppleMusicMiniPlayer(
                     )
                     Text(
                         text = song.artist,
-                        style = MaterialTheme.typography.bodyMedium.copy(fontSize = CHROME_MINI_ARTIST_SIZE),
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = CHROME_MINI_ARTIST_SIZE,
+                            lineHeight = CHROME_MINI_ARTIST_LINE_HEIGHT,
+                        ),
                         color = contentColor.copy(alpha = 0.7f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -724,7 +979,7 @@ private fun AppleMusicMiniPlayer(
                     modifier = Modifier.size(glyphSlot),
                 ) {
                     Icon(
-                        imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        imageVector = if (isPlaying) Icons.Rounded.Pause else miniPlayerPlay,
                         contentDescription = stringResource(if (isPlaying) Res.string.pause else Res.string.play),
                         tint = contentColor,
                         modifier = Modifier.size(glyphSize),

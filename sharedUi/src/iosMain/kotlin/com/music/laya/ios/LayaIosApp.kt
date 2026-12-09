@@ -105,10 +105,8 @@ import com.music.laya.data.model.SearchHistoryEntity
 import com.music.laya.data.model.toSong
 import com.music.laya.data.model.isMatchPending
 import com.music.laya.data.playlists.LocalPlaylists
-import com.music.laya.ui.screens.SegmentedControl
-import com.music.laya.sharedui.resources.library
-import com.music.laya.sharedui.resources.search_source_addons
-import com.music.laya.sharedui.resources.search_source_youtube
+
+
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.pluralStringResource
@@ -1655,21 +1653,15 @@ fun LayaIosApp(engine: AudioEngine, onStatusBarLight: (Boolean) -> Unit = {}) {
                                 onHistoryRemove = IosSearchHistory::remove,
                                 onHistoryClear = IosSearchHistory::clear,
                                 onTypeaheadLongPress = { menuSong = it },
-                                sourceSwitcher = {
-                                    SegmentedControl(
-                                        options = listOf(
-                                            stringResource(Res.string.search_source_youtube),
-                                            stringResource(Res.string.library),
-                                            stringResource(Res.string.search_source_addons),
-                                        ),
-                                        selectedIndex = searchSource,
-                                        onSelect = {
-                                            searchSource = it
-                                            suggestions = emptyList(); typeahead = emptyList()
-                                            if (it == 0 && query.isNotBlank()) scope.launch { search() }
-                                            if (it == 2 && query.isNotBlank()) searchAddons()
-                                        },
-                                    )
+                                // The source pills call this with the tapped
+                                // index; the body is the segmented control's
+                                // selection handler verbatim — same state
+                                // writes, same re-run guards.
+                                onSourceChange = {
+                                    searchSource = it
+                                    suggestions = emptyList(); typeahead = emptyList()
+                                    if (it == 0 && query.isNotBlank()) scope.launch { search() }
+                                    if (it == 2 && query.isNotBlank()) searchAddons()
                                 },
                                 // No Local Music folder on iOS yet: it answers "nothing", as Android does with none.
                                 searchingLibrary = searchSource == 1,
