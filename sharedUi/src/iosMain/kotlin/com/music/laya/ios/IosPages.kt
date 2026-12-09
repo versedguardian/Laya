@@ -480,8 +480,8 @@ internal fun IosSongMenu(
                     },
                 )
                 if (goToExpanded) {
-                    song.albumId?.let { id -> Action(Icons.Rounded.Album, stringResource(Res.string.open_album)) { onOpenAlbum(id) } }
-                    song.artistId?.let { id -> Action(Icons.Rounded.Person, stringResource(Res.string.open_artist)) { onOpenArtist(id) } }
+                    song.albumId?.let { id -> Action(Icons.Rounded.Album, stringResource(Res.string.open_album), onClick = { onOpenAlbum(id) }) }
+                    song.artistId?.let { id -> Action(Icons.Rounded.Person, stringResource(Res.string.open_artist), onClick = { onOpenArtist(id) }) }
                 }
             }
             // "View Credits" is Laya's Song info: the one per-song metadata view.

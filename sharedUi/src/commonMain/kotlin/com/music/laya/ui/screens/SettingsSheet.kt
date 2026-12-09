@@ -91,6 +91,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchColors
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -366,7 +367,7 @@ fun SettingsScreen(
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp),
             // iOS Settings search has no voice mic; Apple Music search keeps
             // its own. The field spans the full width without it.
-            trailing = if (LocalIosSettingsStyle.current) null else {
+            trailing = if (LocalIosSettingsStyle.current) null else @Composable {
                 com.music.laya.ui.components.VoiceSearchButton(onResult = { searchQuery = it }, onPartial = { searchQuery = it })
             },
         )
