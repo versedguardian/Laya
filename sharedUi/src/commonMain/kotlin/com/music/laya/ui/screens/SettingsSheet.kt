@@ -366,9 +366,14 @@ fun SettingsScreen(
             placeholder = stringResource(Res.string.settings_search_hint),
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp),
             // iOS Settings search has no voice mic; Apple Music search keeps
-            // its own. The field spans the full width without it.
-            trailing = if (LocalIosSettingsStyle.current) null else @Composable {
-                com.music.laya.ui.components.VoiceSearchButton(onResult = { searchQuery = it }, onPartial = { searchQuery = it })
+            // its own. The field spans the full width without it. The slot is
+            // always a lambda (a braced if-branch is a block returning Unit,
+            // not a lambda); the condition lives inside it, and SearchField
+            // only invokes the slot, so an empty one renders nothing.
+            trailing = {
+                if (!LocalIosSettingsStyle.current) {
+                    com.music.laya.ui.components.VoiceSearchButton(onResult = { searchQuery = it }, onPartial = { searchQuery = it })
+                }
             },
         )
 
