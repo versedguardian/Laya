@@ -122,8 +122,6 @@ fun RecognitionScreen(
             ) {
                 Text(
                     text = stringResource(Res.string.recognize_shortcut_cc),
-@@ END
-
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.padding(bottom = 8.dp),
@@ -204,8 +202,6 @@ fun RecognitionScreen(
                         )
                         if (s.isActive) {
                             TextButton(onClick = MusicRecognizer::cancel) { Text(stringResource(Res.string.recognize_cancel), color = settingsLinkColor()) }
-@@ END
-
                         } else if (s == RecognitionState.NotRecognized || s is RecognitionState.Failed) {
                             Button(
                                 onClick = onListen,
@@ -258,8 +254,6 @@ fun RecognitionScreen(
                         modifier = Modifier.weight(1f),
                     )
                     TextButton(onClick = RecognitionHistory::clear) { Text(stringResource(Res.string.recognize_history_clear), color = settingsLinkColor()) }
-@@ END
-
                 }
             }
             items(history, key = { "history:${it.id}" }) { track ->
@@ -285,8 +279,6 @@ private fun ShortcutCard(text: String, onTry: () -> Unit, onClose: () -> Unit) {
             .padding(horizontal = settingsGroupInset(), vertical = 8.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(if (LocalIosSettingsStyle.current) settingsCardBackground() else MaterialTheme.colorScheme.surfaceContainerHigh)
-@@ END
-
             .clickable(onClick = onTry)
             .padding(start = 16.dp, top = 14.dp, bottom = 14.dp, end = 4.dp),
     ) {
@@ -305,8 +297,6 @@ private fun ShortcutCard(text: String, onTry: () -> Unit, onClose: () -> Unit) {
                 color = settingsLinkColor(),
                 modifier = Modifier.padding(top = 2.dp),
             )
-@@ END
-
         }
         IconButton(onClick = onClose) {
             Icon(
@@ -409,8 +399,6 @@ private fun ResultCard(track: RecognizedTrack, finding: Boolean, missing: Boolea
                 .aspectRatio(1f)
                 .clip(RoundedCornerShape(20.dp))
                 .background(if (LocalIosSettingsStyle.current) settingsCardBackground() else MaterialTheme.colorScheme.surfaceVariant),
-@@ END
-
         )
         Spacer(Modifier.height(20.dp))
         Text(
@@ -426,8 +414,6 @@ private fun ResultCard(track: RecognizedTrack, finding: Boolean, missing: Boolea
             color = if (LocalIosSettingsStyle.current) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
             textAlign = TextAlign.Center,
         )
-@@ END
-
         val details = listOfNotNull(track.album, track.releaseYear).joinToString(" · ")
         if (details.isNotEmpty()) {
             Text(
@@ -494,7 +480,6 @@ private fun HistoryRow(
                 .size(52.dp)
                 .clip(RoundedCornerShape(8.dp))
                 .background(if (LocalIosSettingsStyle.current) settingsCardBackground() else MaterialTheme.colorScheme.surfaceVariant),
-@@ END
         )
         Column(Modifier.weight(1f)) {
             Text(

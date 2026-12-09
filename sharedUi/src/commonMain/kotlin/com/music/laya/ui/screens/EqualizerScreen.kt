@@ -218,8 +218,6 @@ SettingsGroup(
                 trackColor = MaterialTheme.colorScheme.outline,
                 modifier = Modifier.padding(horizontal = settingsGroupInset()),
             )
-@@ END
-
 
             when (mode) {
                 EqualizerMode.DYNAMIC -> {
@@ -237,8 +235,6 @@ SettingsGroup(
                         )
                         ToneReadout(x = toneX, y = toneY)
                         RowDivider(start = settingsRowInset())
-@@ END
-
                         ChoiceRow(
                             label = stringResource(Res.string.equalizer_broad),
                             selected = !focused,
@@ -248,8 +244,6 @@ SettingsGroup(
                         RowDivider(start = settingsRowInset())
                         ChoiceRow(
                             label = stringResource(Res.string.equalizer_focused),
-@@ END
-
                             selected = focused,
                             onClick = { AppSettings.setEqualizerFocused(true) },
                             enabled = enabled,
@@ -279,8 +273,6 @@ SettingsGroup(
                         RowDivider(start = settingsRowInset())
                         DestructiveRow(
                             label = stringResource(Res.string.equalizer_reset),
-@@ END
-
                             enabled = enabled,
                         ) {
                             haptics.play(Haptic.Select)
@@ -390,8 +382,6 @@ private fun TonePad(
     // on the dark card, and a white puck on the white card. The puck reads
     // against the card in both appearances.
     val puckColor = if (LocalIosSettingsStyle.current) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.background
-@@ END
-
     val shadowColor = Color.Black.copy(alpha = 0.16f)
     val steps = EqLayout.TONE_STEPS
 
@@ -420,8 +410,6 @@ private fun TonePad(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = settingsRowInset(), vertical = 18.dp)
-@@ END
-
             .height(PAD_HEIGHT)
             .pointerInput(steps, enabled) {
                 if (!enabled) return@pointerInput
@@ -571,8 +559,6 @@ private fun ChoiceRow(
                 }
             }
             .padding(horizontal = settingsRowInset(), vertical = 15.dp),
-@@ END
-
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -589,8 +575,6 @@ private fun ChoiceRow(
                 modifier = Modifier.size(22.dp),
             )
         }
-@@ END
-
     }
 }
 
@@ -672,8 +656,6 @@ private fun BandFader(
     val trackColor = if (LocalIosSettingsStyle.current) settingsPageBackground() else MaterialTheme.colorScheme.outline
     val fillColor = MaterialTheme.colorScheme.primary
     val knobColor = if (LocalIosSettingsStyle.current) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.background
-@@ END
-
     val range = EqLayout.MANUAL_RANGE_DB
     // See [TonePad]: the gesture block outlives the composition that made it.
     // [onChange] too, and that one matters most: the caller's lambda closes
@@ -811,15 +793,11 @@ private fun BalanceControl(
     val trackColor = if (LocalIosSettingsStyle.current) settingsPageBackground() else MaterialTheme.colorScheme.outline
     val fillColor = MaterialTheme.colorScheme.primary
     val knobColor = if (LocalIosSettingsStyle.current) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.background
-@@ END
-
     // See [TonePad]: the gesture block outlives the composition that made it.
     val latest by rememberUpdatedState(balance)
     val currentOnChange by rememberUpdatedState(onChange)
 
     Column(Modifier.padding(horizontal = settingsRowInset(), vertical = 14.dp)) {
-@@ END
-
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = stringResource(Res.string.equalizer_balance_left),
@@ -921,8 +899,6 @@ private fun PresetSheet(selected: EqualizerPreset, onSelect: (EqualizerPreset) -
             color = MaterialTheme.colorScheme.onBackground,
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 14.dp),
         )
-@@ END
-
         HorizontalDivider(
             thickness = 0.5.dp,
             color = settingsSeparatorColor(),
@@ -955,8 +931,6 @@ private fun PresetSheet(selected: EqualizerPreset, onSelect: (EqualizerPreset) -
                             horizontal = 20.dp,
                             vertical = if (LocalIosSettingsStyle.current) 11.dp else 14.dp,
                         ),
-@@ END
-
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -973,7 +947,6 @@ private fun PresetSheet(selected: EqualizerPreset, onSelect: (EqualizerPreset) -
                             modifier = Modifier.size(22.dp),
                         )
                     }
-@@ END
                 }
         }
         }

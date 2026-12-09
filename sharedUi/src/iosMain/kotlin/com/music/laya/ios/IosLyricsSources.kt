@@ -39,8 +39,6 @@ import com.music.laya.ui.screens.settingsLinkColor
 import com.music.laya.ui.screens.settingsPageBackground
 import com.music.laya.ui.screens.settingsRowInset
 import com.music.laya.ui.screens.settingsSwitchColors
-@@ END
-
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -133,14 +131,10 @@ internal fun IosLyricsSourcesPage(
                                     modifier = Modifier.size(19.dp),
                                 )
                             }
-@@ END
-
                         }
                     },
                 )
                 if (source != savedOrder.last()) RowDivider(start = settingsRowInset())
-@@ END
-
             }
         }
         SettingsGroup {
@@ -161,7 +155,6 @@ internal fun IosLyricsSourcesPage(
                 label = stringResource(Res.string.reset_to_default),
                 onClick = AppSettings::resetLyricsSourceSettings,
             )
-@@ END
         }
         Spacer(Modifier.height(32.dp))
     }

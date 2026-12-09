@@ -65,8 +65,6 @@ import com.music.laya.ui.screens.settingsProfileDividerInset
 import com.music.laya.ui.screens.settingsRowInset
 import com.music.laya.ui.screens.settingsSecondaryStyle
 import com.music.laya.ui.screens.settingsSwitchColors
-@@ END
-
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -129,8 +127,6 @@ internal fun IosAccountSection(
                     Toggle(stringResource(Res.string.prioritize_spotify_canvas), stringResource(Res.string.prioritize_spotify_canvas_subtitle), prioritize, AppSettings::setPrioritizeSpotifyCanvas)
                     RowDivider(start = settingsRowInset())
                     DestructiveRow(label = stringResource(Res.string.spotify_disconnect), onClick = onSpotifyDisconnect)
-@@ END
-
                 }
             }
         }
@@ -179,8 +175,6 @@ private fun IosScrobblingGroup() {
         if (lbEnabled && lbToken.isNotBlank()) {
             RowDivider(start = settingsRowInset())
             Toggle(
-@@ END
-
                 stringResource(Res.string.scrobble_primary_artist_only),
                 stringResource(Res.string.scrobble_primary_artist_only_subtitle),
                 lbPrimaryOnly,
@@ -190,8 +184,6 @@ private fun IosScrobblingGroup() {
         RowDivider(start = settingsRowInset())
         SettingsRow(
             title = "Last.fm",
-@@ END
-
             subtitle = if (lastfmSessionKey.isNotBlank()) {
                 stringResource(Res.string.signed_in_as, lastfmUsername)
             } else {
@@ -223,8 +215,6 @@ private fun IosScrobblingGroup() {
             RowDivider(start = settingsRowInset())
             Toggle(
                 stringResource(Res.string.scrobble_tracks),
-@@ END
-
                 stringResource(Res.string.scrobble_tracks_subtitle),
                 lastfmScrobble,
                 AppSettings::setLastfmScrobbleEnabled,
@@ -239,8 +229,6 @@ private fun IosScrobblingGroup() {
             RowDivider(start = settingsRowInset())
             Toggle(
                 stringResource(Res.string.now_playing),
-@@ END
-
                 stringResource(Res.string.lastfm_now_playing_subtitle),
                 lastfmNowPlaying,
                 AppSettings::setLastfmNowPlaying,
@@ -272,8 +260,6 @@ private fun ListenBrainzTokenDialog(onDismiss: () -> Unit) {
         Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
             Text(
                 text = stringResource(Res.string.listenbrainz_token),
-@@ END
-
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.padding(bottom = 8.dp),
@@ -305,8 +291,6 @@ private fun ListenBrainzTokenDialog(onDismiss: () -> Unit) {
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
-@@ END
-
             }
         }
     }
@@ -366,8 +350,6 @@ private fun LastfmLoginDialog(onDismiss: () -> Unit) {
         Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
             Text(
                 text = stringResource(Res.string.lastfm_login),
-@@ END
-
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.padding(bottom = 8.dp),
@@ -429,7 +411,6 @@ private fun LastfmLoginDialog(onDismiss: () -> Unit) {
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
-@@ END
             }
         }
     }
@@ -463,8 +444,6 @@ private fun IosAccountsGroup(onAddAccount: () -> Unit, onRemoveActive: () -> Uni
         }
         RowDivider(start = settingsProfileDividerInset())
         SettingsRow(icon = Icons.Rounded.Add, title = stringResource(Res.string.add_account), onClick = onAddAccount)
-@@ END
-
         RowDivider()
         DestructiveRow(label = stringResource(Res.string.sign_out), onClick = onRemoveActive)
     }
@@ -502,8 +481,6 @@ private fun IosProfileRow(profile: IosProfile, login: IosAccount, active: Boolea
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-@@ END
-
             Text(
                 if (profile.brand) stringResource(Res.string.brand_account) else login.email.ifBlank { profile.handle },
                 style = settingsSecondaryStyle(),
@@ -513,7 +490,6 @@ private fun IosProfileRow(profile: IosProfile, login: IosAccount, active: Boolea
             )
         }
         if (active) Icon(Icons.Rounded.Check, null, tint = settingsLinkColor(), modifier = Modifier.size(22.dp))
-@@ END
     }
 }
 /**

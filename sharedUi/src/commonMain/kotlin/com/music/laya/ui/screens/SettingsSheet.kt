@@ -625,8 +625,6 @@ fun SettingsScreen(
                         selectedIndex = OutputPcmMode.entries.indexOf(outputPcmMode),
                         onSelect = { AppSettings.setOutputPcmMode(OutputPcmMode.entries[it]) },
                         modifier = Modifier.padding(start = settingsRowInset(), end = settingsRowInset(), bottom = 14.dp),
-@@ END
-
                     )
                 }
                 val preferUsbDacTitle = stringResource(Res.string.prefer_usb_dac)
@@ -790,8 +788,6 @@ fun SettingsScreen(
                         onChange = AppSettings::setReverb,
                         modifier = Modifier.padding(start = settingsRowInset(), end = settingsRowInset(), bottom = 14.dp),
                     )
-@@ END
-
                 }
             }
             // The system panel is not listed here as well. A device with a
@@ -820,8 +816,6 @@ fun SettingsScreen(
                     selectedIndex = ThemeMode.entries.indexOf(theme),
                     onSelect = { AppSettings.setThemeMode(ThemeMode.entries[it]) },
                     modifier = Modifier.padding(start = settingsRowInset(), end = settingsRowInset(), bottom = 14.dp),
-@@ END
-
                 )
             }
             val colorBackgroundTitle = stringResource(Res.string.color_background)
@@ -1213,8 +1207,6 @@ fun SettingsScreen(
                         selectedIndex = HomeDialSource.entries.indexOf(homeDialSource),
                         onSelect = { AppSettings.setHomeDialSource(HomeDialSource.entries[it]) },
                         modifier = Modifier.padding(start = settingsRowInset(), end = settingsRowInset(), bottom = 14.dp),
-@@ END
-
                     )
                 }
                 val dialRowsTitle = stringResource(Res.string.settings_home_dial_rows)
@@ -1226,8 +1218,6 @@ fun SettingsScreen(
                         selectedIndex = rowChoices.indexOf(homeDialRows),
                         onSelect = { AppSettings.setHomeDialRows(rowChoices[it]) },
                         modifier = Modifier.padding(start = settingsRowInset(), end = settingsRowInset(), bottom = 14.dp),
-@@ END
-
                     )
                 }
                 val tileStyleTitle = stringResource(Res.string.settings_home_dial_tile_style)
@@ -1242,8 +1232,6 @@ fun SettingsScreen(
                         selectedIndex = HomeDialTileStyle.entries.indexOf(homeDialTileStyle),
                         onSelect = { AppSettings.setHomeDialTileStyle(HomeDialTileStyle.entries[it]) },
                         modifier = Modifier.padding(start = settingsRowInset(), end = settingsRowInset(), bottom = 14.dp),
-@@ END
-
                     )
                 }
                 val dialLabelsTitle = stringResource(Res.string.settings_home_dial_labels)
@@ -1334,7 +1322,6 @@ fun SettingsScreen(
                             end = settingsRowInset(),
                             bottom = 14.dp,
                         ),
-@@ END
                     )
                 }
             }
@@ -1743,7 +1730,6 @@ fun SettingsScreen(
                         textDecoration = TextDecoration.None,
                     ),
                 )
-@@ END
                 withLink(LinkAnnotation.Url("https://github.com/impin2rex/Laya", linkStyles)) {
                     append("GitHub")
                 }
@@ -1942,8 +1928,6 @@ fun SettingsScreen(
             )
         }
     }
-@@ END
-
 
     if (showPerformanceWarning) {
         AlertDialog(
@@ -1959,16 +1943,12 @@ fun SettingsScreen(
                 ) {
                     Text(stringResource(Res.string.open_battery_settings), color = settingsLinkColor())
                 }
-@@ END
-
             },
             dismissButton = {
                 TextButton(onClick = { showPerformanceWarning = false }) {
                     Text(stringResource(Res.string.cancel), color = settingsLinkColor())
                 }
             },
-@@ END
-
         )
     }
 
@@ -1986,16 +1966,12 @@ fun SettingsScreen(
                 ) {
                     Text(stringResource(Res.string.enable), color = settingsLinkColor())
                 }
-@@ END
-
             },
             dismissButton = {
                 TextButton(onClick = { showPerformanceConfirmation = false }) {
                     Text(stringResource(Res.string.not_yet), color = settingsLinkColor())
                 }
             },
-@@ END
-
         )
     }
 }
@@ -2051,8 +2027,6 @@ private fun DestructiveConfirmSheet(
                 )
             }
         }
-@@ END
-
     }
 }
 
@@ -2141,8 +2115,6 @@ fun AccountCard(
                         .padding(horizontal = settingsGroupInset())
                         .clip(if (LocalIosSettingsStyle.current) RoundedCornerShape(20.dp) else GroupShape)
                         .background(settingsCardBackground())
-@@ END
-
                 },
             )
             .then(
@@ -2156,8 +2128,6 @@ fun AccountCard(
                 horizontal = if (LocalIosSettingsStyle.current) settingsRowInset() else 14.dp,
                 vertical = if (LocalIosSettingsStyle.current) 11.dp else 12.dp,
             ),
-@@ END
-
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (account?.thumbnailUrl != null) {
@@ -2183,7 +2153,6 @@ fun AccountCard(
                 )
             }
         }
-@@ END
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(
@@ -2236,8 +2205,6 @@ private fun QualitySheet(
                 tint = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.size(22.dp),
             )
-@@ END
-
             Spacer(Modifier.width(14.dp))
             Column {
                 Text(
@@ -2271,8 +2238,6 @@ private fun QualitySheet(
                         horizontal = 20.dp,
                         vertical = if (LocalIosSettingsStyle.current) 11.dp else 14.dp,
                     ),
-@@ END
-
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
@@ -2296,8 +2261,6 @@ private fun QualitySheet(
                         modifier = Modifier.size(22.dp),
                     )
                 }
-@@ END
-
             }
         }
     }
@@ -2321,8 +2284,6 @@ private fun AutomixPerformanceSheet(
                 tint = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.size(22.dp),
             )
-@@ END
-
             Spacer(Modifier.width(14.dp))
             Column {
                 Text(
@@ -2351,8 +2312,6 @@ private fun AutomixPerformanceSheet(
                         horizontal = 20.dp,
                         vertical = if (LocalIosSettingsStyle.current) 11.dp else 14.dp,
                     ),
-@@ END
-
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
@@ -2382,8 +2341,6 @@ private fun AutomixPerformanceSheet(
                         modifier = Modifier.size(22.dp),
                     )
                 }
-@@ END
-
             }
         }
     }
@@ -2415,8 +2372,6 @@ private fun DownloadQualitySheet(
                 tint = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.size(22.dp),
             )
-@@ END
-
             Spacer(Modifier.width(14.dp))
             Column {
                 Text(
@@ -2448,8 +2403,6 @@ private fun DownloadQualitySheet(
                         horizontal = 20.dp,
                         vertical = if (LocalIosSettingsStyle.current) 11.dp else 14.dp,
                     ),
-@@ END
-
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
@@ -2473,7 +2426,6 @@ private fun DownloadQualitySheet(
                         modifier = Modifier.size(22.dp),
                     )
                 }
-@@ END
             }
         }
     }
@@ -2537,8 +2489,6 @@ private val IOS_CHEVRON_DARK = Color(0xFF65656A)
  */
 private val IOS_GROUPED_PAGE_DARK = Color(0xFF1C1C1E)
 private val IOS_GROUPED_CARD_DARK = Color(0xFF2C2C2E)
-@@ END
-
 
 /**
  * The switch colours for a settings row: the iOS green switch when the
@@ -2608,8 +2558,6 @@ internal fun settingsPageBackground(): Color {
         MaterialTheme.colorScheme.surfaceVariant
     }
 }
-@@ END
-
 
 /**
  * The card and sheet background: iOS tertiarySystemGroupedBackground,
@@ -2687,7 +2635,6 @@ internal fun settingsProfileDividerInset(): Dp {
 internal fun settingsMemberDividerInset(): Dp {
     return if (LocalIosSettingsStyle.current) settingsRowInset() + 32.dp + 14.dp else ROW_INSET + 32.dp + 14.dp
 }
-@@ END
 
 /**
  * A prominent button's height: the iOS 50 pt button when the style is
@@ -2844,8 +2791,6 @@ fun SettingsGroup(
                 top = if (LocalIosSettingsStyle.current) 9.dp else 26.dp,
                 bottom = 8.dp,
             ),
-@@ END
-
         )
     } else {
         // The 35 pt section gap, where the caller did not ask for a
@@ -2882,8 +2827,6 @@ fun SettingsGroup(
             ),
         )
     }
-@@ END
-
 }
 
 /**
@@ -2901,8 +2844,6 @@ fun RowDivider(start: Dp? = null) {
         color = settingsSeparatorColor(),
     )
 }
-@@ END
-
 
 /**
  * The standard row: glyph, title, optional subtitle, and on the right either
@@ -2936,8 +2877,6 @@ fun SettingsRow(
                 horizontal = settingsRowInset(),
                 vertical = if (LocalIosSettingsStyle.current) 11.dp else 12.dp,
             ),
-@@ END
-
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (iconPainter != null) {
@@ -2963,8 +2902,6 @@ fun SettingsRow(
         }
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-@@ END
-
                 Text(
                     text = title,
                     style = settingsBodyStyle(),
@@ -3024,8 +2961,6 @@ fun SettingsSubRow(
             .fillMaxWidth()
             .clickable { onCheckedChange(!checked) }
             .padding(start = settingsRowInset(), end = settingsRowInset(), top = 0.dp, bottom = 10.dp),
-@@ END
-
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -3109,8 +3044,6 @@ fun SliderRow(
         inactiveTrackColor = if (LocalIosSettingsStyle.current) settingsPageBackground() else MaterialTheme.colorScheme.outline,
     )
     Column(Modifier.padding(start = settingsRowInset(), end = settingsRowInset(), top = 12.dp, bottom = 4.dp)) {
-@@ END
-
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
                 imageVector = icon,
@@ -3204,16 +3137,12 @@ fun SegmentedControl(
      */
     trackColor: Color? = null,
 ) {
-@@ END
-
     val haptics = LocalHapticFeedback.current
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(if (LocalIosSettingsStyle.current) 9.dp else 10.dp))
             .background(trackColor ?: if (LocalIosSettingsStyle.current && isSystemInDarkTheme()) settingsPageBackground() else MaterialTheme.colorScheme.outline)
-@@ END
-
             // Enough of a margin for the track to read as a track. At 2dp the
             // selected pill sat all but flush against the container's own edge,
             // so the two rounded rectangles merged into one shape and the

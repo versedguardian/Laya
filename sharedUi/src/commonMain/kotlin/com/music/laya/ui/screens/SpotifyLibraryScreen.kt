@@ -121,7 +121,6 @@ fun SpotifyLibraryScreen(
                         onClick = onOpenLogin,
                         modifier = Modifier.then(if (LocalIosSettingsStyle.current) Modifier.fillMaxWidth() else Modifier).height(prominentButtonHeight(40.dp)),
                     ) {
-@@ END
                         Text(
                             stringResource(Res.string.spotify_sign_in),
                             style = prominentButtonLabelStyle(),

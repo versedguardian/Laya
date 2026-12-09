@@ -5,8 +5,6 @@ import com.music.laya.sharedui.resources.retry
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.PaddingValues
-@@ END
-
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -58,8 +56,6 @@ fun HistoryScreen(
         modifier = modifier.fillMaxSize().background(settingsPageBackground()),
         contentPadding = contentPadding,
     ) {
-@@ END
-
         // iOS only: the large title, as the other pushed pages draw one.
         // Same metrics as the Library tab's title.
         if (title != null) {
@@ -69,8 +65,6 @@ fun HistoryScreen(
                     style = MaterialTheme.typography.displayLarge,
                     color = MaterialTheme.colorScheme.onBackground,
                     modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 14.dp),
-@@ END
-
                 )
             }
         }
@@ -112,7 +106,6 @@ fun HistoryScreen(
                                 MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                             },
                         )
-@@ END
                     }
                 }
             }
